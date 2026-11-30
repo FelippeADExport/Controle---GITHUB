@@ -98,8 +98,13 @@ function _aplicarOrdemColunas(tab){
   const padrao = _colDefaultOrder[tab];
 
   let dataColsAlvo = ordemSalva.filter(dc => moveis.includes(dc));
-  // Preenche o que falta na ORDEM PADRÃO original, não na ordem atual da tela
-  padrao.forEach(dc=>{ if(moveis.includes(dc) && !dataColsAlvo.includes(dc)) dataColsAlvo.push(dc); });
+  // Preenche o que falta na ORDEM PADRÃO original: cada coluna ausente (ex.: coluna nova)
+  // entra logo antes da coluna que a segue no padrão, e não no fim da tabela
+  padrao.forEach((dc,i)=>{
+    if(!moveis.includes(dc) || dataColsAlvo.includes(dc)) return;
+    const prox = padrao.slice(i+1).find(x=>dataColsAlvo.includes(x));
+    dataColsAlvo.splice(prox ? dataColsAlvo.indexOf(prox) : dataColsAlvo.length, 0, dc);
+  });
 
   const ordemFinal = [...congeladas, ...dataColsAlvo, ...finais];
   const thPorCol = {}; ths.forEach((th,i)=>{ thPorCol[colDe(th,i)] = th; });

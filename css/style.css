@@ -352,6 +352,9 @@ select.ctrl-filter-input{padding-right:24px;background-position:right 8px center
 .fat-check{cursor:pointer;font-size:12px;padding:2px 9px}
 .fat-check.fat-sim{background:none;border:none;font-size:16px;line-height:1;padding:2px}
 .fat-check:hover{filter:brightness(1.15)}
+.aprov-btn{background:none;border:none;cursor:pointer;padding:2px;display:inline-flex;flex-direction:column;align-items:center;gap:2px;font-family:var(--font)}
+.aprov-btn .aprov-check{font-size:16px;line-height:1}
+.aprov-btn:hover{filter:brightness(1.15)}
 
 /* Colunas congeladas */
 .col-freeze{position:sticky;z-index:4;background:var(--surface)}

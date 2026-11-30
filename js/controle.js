@@ -131,6 +131,13 @@ function _celFaturamento(r){
   const fat = r.faturado==='SIM';
   return `<td><button class="fat-check ${fat?'fat-sim':'chip'}" title="${fat?'Faturado: ver':'Ver / lançar'} notas fiscais" aria-label="${fat?'Faturado: ver':'Ver / lançar'} notas fiscais" onclick="abrirModalNF('${esc(r.numero_proforma)}','${esc(r.empresa)}')">${fat?'✅':'Não'}</button></td>`;
 }
+// Data de aprovação do pedido: check verde + data embaixo; clique abre o modal rápido para lançar/editar
+function _celAprovacao(r){
+  const p = esc(r.numero_proforma);
+  return r.data_aprovacao
+    ? `<td class="cel-aprovacao"><button class="aprov-btn" onclick="abrirAprovacaoRapida('${p}')" title="Aprovado em ${esc(r.data_aprovacao)}: editar a data" aria-label="Aprovado em ${esc(r.data_aprovacao)}: editar a data"><span class="aprov-check">✅</span><span class="sub-num">${esc(r.data_aprovacao)}</span></button></td>`
+    : `<td class="cel-aprovacao"><button class="link-btn muted" onclick="abrirAprovacaoRapida('${p}')" title="Não aprovado: lançar a data de aprovação" aria-label="Lançar a data de aprovação">-</button></td>`;
+}
 function _celStatus(r){
   return `<div class="status-inline-wrap" data-rid="${esc(r.numero_proforma)}"><span class="status-chip ${STATUS_CLASSE[r.status]||''} clickable" data-inline-status="1">${r.status?esc(r.status):'—'}</span></div>`;
 }
@@ -253,6 +260,7 @@ function _renderMar(lista){
       <td>${_celStatus(r)}</td>
       ${_celEtiquetas(r)}
       ${_celInspecao(r)}
+      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td>${esc(r.prazo_pagamento)||'—'}</td>
       <td>${_dataPrev(r.data_prev_pagamento)}${r.data_pagamento?'<br>'+_dataReal(r.data_pagamento):''}</td>
@@ -285,6 +293,7 @@ function _renderRod(lista){
       <td>${_celStatus(r)}</td>
       ${_celEtiquetas(r)}
       ${_celInspecao(r)}
+      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td>${esc(r.prazo_pagamento)||'—'}</td>
       <td>${_dataPrev(r.data_prev_pagamento)}${r.data_pagamento?'<br>'+_dataReal(r.data_pagamento):''}</td>
@@ -312,6 +321,7 @@ function _renderAmo(lista){
       ${_celNumeroAd(r)}
       <td><div class="status-inline-wrap"><span class="status-chip ${STATUS_CLASSE[r.status]||''} clickable" onclick="abrirStatusInlineDD(event,'${esc(r.numero_proforma)}')">${r.status?esc(r.status):'—'}</span></div></td>
       <td class="nowrap">${_celValor(r,true)}</td>
+      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td>${esc(r.courrier)||'—'}</td>
       <td class="cel-peq">${esc(r.transportador)||'—'}</td>
@@ -331,6 +341,7 @@ function _renderNIN(lista){
       ${_celNumeroAd(r)}
       <td>${_celStatus(r)}</td>
       <td class="nowrap">${_celValor(r,false)}</td>
+      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td class="muted">${esc(r.data_registro)||'—'}</td>
       ${_celObs(r,200)}

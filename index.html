@@ -214,6 +214,7 @@ if ('serviceWorker' in navigator) {
               <th data-col="mar-status">Status</th>
               <th data-col="mar-etq" class="col-etq-insp">Etiquetas</th>
               <th data-col="mar-insp" class="col-etq-insp">Inspeção</th>
+              <th data-col="mar-aprov">Aprovação</th>
               <th data-col="mar-fat">Faturamento</th>
               <th data-col="mar-prazo">Prazo Pgto</th>
               <th data-col="mar-pgto">Pagamento</th>
@@ -249,6 +250,7 @@ if ('serviceWorker' in navigator) {
               <th data-col="rod-status">Status</th>
               <th data-col="rod-etq" class="col-etq-insp">Etiquetas</th>
               <th data-col="rod-insp" class="col-etq-insp">Inspeção</th>
+              <th data-col="rod-aprov">Aprovação</th>
               <th data-col="rod-fat">Faturamento</th>
               <th data-col="rod-prazo">Prazo Pgto</th>
               <th data-col="rod-pgto">Pagamento</th>
@@ -279,6 +281,7 @@ if ('serviceWorker' in navigator) {
               <th data-col="amo-ad">Nº AD</th>
               <th data-col="amo-status">Status</th>
               <th data-col="amo-valor">Valor / Qtd</th>
+              <th data-col="amo-aprov">Aprovação</th>
               <th data-col="amo-fat">Faturamento</th>
               <th data-col="amo-courrier">Courrier</th>
               <th data-col="amo-transp">Transportador</th>
@@ -303,6 +306,7 @@ if ('serviceWorker' in navigator) {
               <th data-col="nin-ad">Nº AD</th>
               <th data-col="nin-status">Status</th>
               <th data-col="nin-valor">Valor</th>
+              <th data-col="nin-aprov">Aprovação</th>
               <th data-col="nin-fat">Faturamento</th>
               <th data-col="nin-registro">Data Registro</th>
               <th data-col="nin-obs">Observações</th>
@@ -1007,6 +1011,22 @@ if ('serviceWorker' in navigator) {
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="fecharObsRapida()">Cancelar</button>
       <button class="btn btn-primary" id="btnSalvarObsRapida" onclick="salvarObsRapida()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Data de aprovação do pedido: edição rápida -->
+<div class="modal-backdrop hidden" id="modalAprovacaoRapida">
+  <div class="modal modal-pequeno">
+    <div class="modal-header"><div><div class="modal-title">Aprovação do pedido</div><div class="modal-sub" id="aprovacaoRapidaSubtitle">—</div></div></div>
+    <div class="modal-body">
+      <label for="aprovacaoRapidaData">Data de aprovação</label>
+      <input type="date" id="aprovacaoRapidaData">
+      <div class="campo-info">Deixe em branco para marcar como ainda não aprovado.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="fecharAprovacaoRapida()">Cancelar</button>
+      <button class="btn btn-primary" id="btnSalvarAprovacaoRapida" onclick="salvarAprovacaoRapida()">Salvar</button>
     </div>
   </div>
 </div>

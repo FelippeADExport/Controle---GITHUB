@@ -443,6 +443,41 @@ function salvarComissaoPagaRapida(){
     .salvarCampoControle(_comissaoPagaRapidaProforma, 'data_pagamento_comissao', valorBR);
 }
 
+// ═══ APROVAÇÃO DO PEDIDO: edição rápida da data ═══
+let _aprovacaoRapidaProforma = null;
+function abrirAprovacaoRapida(numeroProforma){
+  _aprovacaoRapidaProforma = numeroProforma;
+  const reg = (CONTROLE||[]).find(x=>x.numero_proforma===numeroProforma) || {};
+  document.getElementById('aprovacaoRapidaSubtitle').textContent = 'Proforma ' + numeroProforma;
+  document.getElementById('aprovacaoRapidaData').value = brParaIsoCtrl(reg.data_aprovacao||'');
+  abrirModal('modalAprovacaoRapida');
+}
+function fecharAprovacaoRapida(){
+  fecharModal('modalAprovacaoRapida');
+  _aprovacaoRapidaProforma = null;
+}
+function salvarAprovacaoRapida(){
+  if(!_aprovacaoRapidaProforma) return;
+  const valorBR = isoParaBrCtrl(document.getElementById('aprovacaoRapidaData').value);
+  const btn = document.getElementById('btnSalvarAprovacaoRapida');
+  btn.disabled = true; btn.textContent = 'Salvando...';
+  google.script.run
+    .withSuccessHandler(r=>{
+      btn.disabled = false; btn.textContent = 'Salvar';
+      const d = JSON.parse(r);
+      if(d.success){
+        const reg = (CONTROLE||[]).find(x=>x.numero_proforma===_aprovacaoRapidaProforma);
+        if(reg) reg.data_aprovacao = valorBR;
+        _atualizarHistoricoLocal(_aprovacaoRapidaProforma, d.historico);
+        fecharAprovacaoRapida();
+        showToast('Data de aprovação salva','success');
+        filtrarControle();
+      } else showToast('Erro: '+d.error,'error');
+    })
+    .withFailureHandler(e=>{btn.disabled=false;btn.textContent='Salvar';showToast('Erro: '+e.message,'error');})
+    .salvarCampoControle(_aprovacaoRapidaProforma, 'data_aprovacao', valorBR);
+}
+
 // ═══ EDIÇÃO DIRETA NA TABELA (menus de status, etiquetas e inspeção) ═══
 const _STATUS_OPTS=[
   {v:'ag. documentação',l:'Ag. documentação'},{v:'ag. cadastro',l:'Ag. cadastro'},
