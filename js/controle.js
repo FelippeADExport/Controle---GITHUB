@@ -321,7 +321,6 @@ function _renderAmo(lista){
       ${_celNumeroAd(r)}
       <td><div class="status-inline-wrap"><span class="status-chip ${STATUS_CLASSE[r.status]||''} clickable" onclick="abrirStatusInlineDD(event,'${esc(r.numero_proforma)}')">${r.status?esc(r.status):'—'}</span></div></td>
       <td class="nowrap">${_celValor(r,true)}</td>
-      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td>${esc(r.courrier)||'—'}</td>
       <td class="cel-peq">${esc(r.transportador)||'—'}</td>
@@ -341,7 +340,6 @@ function _renderNIN(lista){
       ${_celNumeroAd(r)}
       <td>${_celStatus(r)}</td>
       <td class="nowrap">${_celValor(r,false)}</td>
-      ${_celAprovacao(r)}
       ${_celFaturamento(r)}
       <td class="muted">${esc(r.data_registro)||'—'}</td>
       ${_celObs(r,200)}
