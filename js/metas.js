@@ -32,6 +32,33 @@ function _metasPeriodoTxt(ano, curto){
   if(ini===fim) return (curto?MESES_ABREV[ini]:MESES_LABEL[ini])+'/'+a;
   return MESES_ABREV[ini]+(curto?'-':' a ')+MESES_ABREV[fim]+'/'+a;
 }
+// 07/12/2026: meses exibidos na evolução mensal e no acompanhamento anual (salvo no navegador).
+// 'ano' = Jan a Dez; 'periodo' = só os meses do período (um mês só = Jan até esse mês)
+const METAS_EXIBIR_KEY = 'adexport_metas_exibir_v1';
+let METAS_EXIBIR = (function(){ try{ return localStorage.getItem(METAS_EXIBIR_KEY)==='periodo' ? 'periodo' : 'ano'; }catch(e){ return 'ano'; } })();
+function _metasMesesExibir(){
+  if(METAS_EXIBIR!=='periodo') return [1,2,3,4,5,6,7,8,9,10,11,12];
+  if(_metasTodos()) return _metasMesesPeriodo();
+  const r=[]; for(let m=1;m<=(METAS_MES||1);m++) r.push(m); return r;
+}
+function _metasExibeAnoCompleto(){ return _metasMesesExibir().length===12; }
+// "2026" ou "Jan a Ago/2026" nos títulos da evolução mensal e do acompanhamento anual
+function _metasAnualTexto(ano){
+  const ms = _metasMesesExibir();
+  if(ms.length===12) return String(ano);
+  return (ms.length===1 ? MESES_LABEL[ms[0]] : MESES_ABREV[ms[0]]+' a '+MESES_ABREV[ms[ms.length-1]])+'/'+ano;
+}
+function _metasAtualizarAnualLabel(){
+  document.querySelectorAll('.metasAnualLabel').forEach(el=>el.textContent=_metasAnualTexto(METAS_ANO));
+}
+function onMetasExibirChange(){
+  METAS_EXIBIR = document.getElementById('metasExibir').value==='periodo' ? 'periodo' : 'ano';
+  try{ localStorage.setItem(METAS_EXIBIR_KEY, METAS_EXIBIR); }catch(e){}
+  if(!METAS_ANO) return;
+  _metasAtualizarAnualLabel();
+  renderMetasChartGlobal(); renderMetasChartQtd(); renderMetasChartPreco();
+  renderMetasTabelaAno(); renderMetasTabelaAnoQtd(); renderMetasTabelaAnoPreco();
+}
 function _metasPeriodoBadge(ano, comp){
   return (_metasAnoInteiro() ? 'Todos os meses de '+ano : _metasPeriodoTxt(ano,false))
     + ' · cada mês comparado com o mesmo mês de '+comp;
@@ -286,6 +313,9 @@ function _metasAtualizarLabels(){
     : _metasLabelMesAno(mes,ano)+' · comparando com '+_metasLabelMesAno(mes,comp);
   document.querySelectorAll('input[data-chart]').forEach(i=>i.checked=!!METAS_COMP_CHARTS[i.dataset.chart]);
   document.querySelectorAll('select[data-chart-modo]').forEach(sel=>sel.value=_chartModo(sel.dataset.chartModo));
+  const selExibir = document.getElementById('metasExibir');
+  if(selExibir) selExibir.value = METAS_EXIBIR;
+  _metasAtualizarAnualLabel();
   _initMetasSecoes();
 }
 
@@ -618,12 +648,12 @@ function renderMetasResultado(){
 function renderMetasTabelaAno(){
   const fmt = n => isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + MESES_ABREV.slice(1).map(m=>`<th style="text-align:left;min-width:96px;">${m}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
   let tbody = '<tbody>';
   linhas.forEach(l=>{
     let totMeta=0, totReal=0, totRealUS=0;
     const cellsMeta = [];
-    for(let m=1;m<=12;m++){
+    for(const m of _metasMesesExibir()){
       const meta = (METAS_DATA[l.key] && METAS_DATA[l.key][m]) ? METAS_DATA[l.key][m].valor : 0;
       const real = _realizadoEfetivo(l.key, m);
       const realUS = _calcDado(METAS_REALIZADO_CALC, l.key, m).valorUS;
@@ -755,6 +785,8 @@ function toggleModoChart(el){
 function _renderChartModo(containerId, series, opts){
   const wrap = document.getElementById(containerId);
   if(!wrap) return;
+  // 07/12/2026: meses exibidos (ano completo ou só o período), conforme o seletor "Evolução e anual"
+  opts = Object.assign({meses:_metasMesesExibir()}, opts);
   if(_chartModo(containerId)!=='separado'){
     wrap._multi = null;
     // Todos juntos: as metas por país têm a mesma cor; começam ocultas (só a Meta Global aparece).
@@ -771,7 +803,7 @@ function _renderChartModo(containerId, series, opts){
     if(!x){ x = {g, series:[]}; grupos.push(x); }
     x.series.push(s);
   });
-  const comDados = grupos.filter(x=>x.series.some(s=>(s.values||[]).some(v=>v)));
+  const comDados = grupos.filter(x=>x.series.some(s=>opts.meses.some(m=>(s.values||[])[m-1])));
   wrap._series = null;
   wrap.style.position = '';
   wrap.innerHTML = '<div class="metas-subchart-grid">' + comDados.map((x,i)=>
@@ -843,19 +875,23 @@ function renderLinhasMultiSerie(containerId, series, opts){
   const W = wrap.clientWidth || 600, H = opts.height || 240;
   const PL=70, PR=16, PT=16, PB=28;
   const cW = W-PL-PR, cH = H-PT-PB;
-  const allVals = series.reduce((a,s)=>a.concat(s.values),[]);
+  // 07/12/2026: opts.meses = meses exibidos (números 1-12); as séries continuam com 12 valores (índice mês-1)
+  const meses = opts.meses || [1,2,3,4,5,6,7,8,9,10,11,12];
+  const N = meses.length;
+  const allVals = series.reduce((a,s)=>a.concat(meses.map(m=>s.values[m-1]||0)),[]);
   const maxV = Math.max(...allVals, 1);
   const fmtSh = n => n>=1000000 ? (n/1000000).toFixed(1)+'M' : n>=1000 ? (n/1000).toFixed(0)+'k' : n.toFixed(0);
   const yLines = [0,.25,.5,.75,1].map(f=>({y:PT+cH-f*cH, val:maxV*f}));
-  const xStep = cW/11;
-  const ptX = i => PL + i*xStep;
+  const xStep = N>1 ? cW/(N-1) : 0;
+  const ptX = i => N>1 ? PL + i*xStep : PL + cW/2;   // i = posição no eixo (0..N-1)
   const ptY = v => PT + cH - (v/maxV*cH);
   // gaps=true: meses com valor 0 não são desenhados (a linha é interrompida) — usado nas séries de Pontas/Classe B
   const limiteSerie = s => (s.limite!==undefined && s.limite!==null) ? s.limite : _ultimoMesComValor(s.values);
   function pathFrom(vals, gaps, lim){
     let d='', novo=true;
-    vals.forEach((v,i)=>{
-      if(i>lim) return;
+    meses.forEach((m,i)=>{
+      const v = vals[m-1]||0;
+      if(m-1>lim) return;
       if(gaps && !v){ novo=true; return; }
       d += (novo?'M':'L') + ptX(i).toFixed(1) + ',' + ptY(v).toFixed(1) + ' ';
       novo=false;
@@ -863,7 +899,7 @@ function renderLinhasMultiSerie(containerId, series, opts){
     return d.trim();
   }
   const grid = yLines.map(l=>`<line x1="${PL}" y1="${l.y.toFixed(1)}" x2="${W-PR}" y2="${l.y.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3"/><text x="${(PL-6).toFixed(1)}" y="${(l.y+4).toFixed(1)}" text-anchor="end" fill="var(--text3)" font-size="10" font-family="Segoe UI,system-ui,sans-serif">${fmtSh(l.val)}</text>`).join('');
-  const xLabels = MESES_ABREV.slice(1).map((m,i)=>`<text x="${ptX(i).toFixed(1)}" y="${(PT+cH+18).toFixed(1)}" text-anchor="middle" fill="var(--text3)" font-size="10" font-family="Segoe UI,system-ui,sans-serif">${m}</text>`).join('');
+  const xLabels = meses.map((m,i)=>`<text x="${ptX(i).toFixed(1)}" y="${(PT+cH+18).toFixed(1)}" text-anchor="middle" fill="var(--text3)" font-size="10" font-family="Segoe UI,system-ui,sans-serif">${MESES_ABREV[m]}</text>`).join('');
   const prefix = opts.prefix || '', suffix = opts.suffix || '';
   const prefix2 = opts.prefix2 || '', suffix2 = opts.suffix2 || '';
   const fmtPonto = n => Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -877,15 +913,16 @@ function renderLinhasMultiSerie(containerId, series, opts){
     const largura = s.dot ? 1.5 : (ehMeta ? 1.75 : (s.width||1.75));
     const lim = limiteSerie(s);
     const path = `<path d="${pathFrom(s.values, s.gaps, lim)}" fill="none" stroke="${cor}" stroke-width="${largura}" ${dashAttr}/>`;
-    const dots = s.values.map((v,i)=>{
-      if(i>lim) return '';
+    const dots = meses.map((m,i)=>{
+      const v = s.values[m-1]||0;
+      if(m-1>lim) return '';
       if(s.gaps && !v) return '';
-      const v2 = s.values2 ? s.values2[i] : null;
+      const v2 = s.values2 ? (s.values2[m-1]||0) : null;
       const attrsV2 = v2!==null ? ` data-valor2="${fmtPonto(v2)}" data-prefix2="${prefix2}" data-suffix2="${suffix2}"` : '';
       // ano de comparação: ponto invisível (só para o clique/tooltip)
       const fillPt = s.dot ? 'transparent' : cor;
       const rPt = s.dot ? 4 : ((s.width||1.75)>2?3.5:2.5);
-      return `<circle cx="${ptX(i).toFixed(1)}" cy="${ptY(v).toFixed(1)}" r="${rPt}" fill="${fillPt}" style="cursor:pointer;" data-label="${esc(s.label)}" data-mes="${MESES_ABREV[i+1]}" data-valor="${fmtPonto(v)}" data-prefix="${prefix}" data-suffix="${suffix}"${attrsV2} onclick="_chartTooltipShow('${containerId}',event,this)"/>`;
+      return `<circle cx="${ptX(i).toFixed(1)}" cy="${ptY(v).toFixed(1)}" r="${rPt}" fill="${fillPt}" style="cursor:pointer;" data-label="${esc(s.label)}" data-mes="${MESES_ABREV[m]}" data-valor="${fmtPonto(v)}" data-prefix="${prefix}" data-suffix="${suffix}"${attrsV2} onclick="_chartTooltipShow('${containerId}',event,this)"/>`;
     }).join('');
     return `<g data-serie="${idx}" style="display:${visivel?'':'none'}">${path}${dots}</g>`;
   }).join('');
@@ -991,12 +1028,12 @@ function renderMetasChartPreco(){
 function renderMetasTabelaAnoQtd(){
   const fmt = n => (!n && n!==0) || isNaN(n) ? '—' : Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + MESES_ABREV.slice(1).map(m=>`<th style="text-align:left;min-width:96px;">${m}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
   let tbody = '<tbody>';
   linhas.forEach(l=>{
     let totMeta=0, totReal=0;
     const cells = [];
-    for(let m=1;m<=12;m++){
+    for(const m of _metasMesesExibir()){
       const meta = (METAS_DATA[l.key] && METAS_DATA[l.key][m]) ? METAS_DATA[l.key][m].qtd : 0;
       const real = _realizadoQtdEfetivo(l.key, m);
       totMeta+=meta; totReal+=real;
@@ -1015,7 +1052,7 @@ function renderMetasTabelaAnoQtd(){
 function renderMetasTabelaAnoPreco(){
   const fmt = n => (!n && n!==0) || isNaN(n) ? '—' : Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + MESES_ABREV.slice(1).map(m=>`<th style="text-align:left;min-width:96px;">${m}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Média Ano</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">'+(_metasExibeAnoCompleto()?'Média Ano':'Média')+'</th></tr></thead>';
   let tbody = '<tbody>';
   // Linha principal = sem Pontas/Classe B; sub-linha 📌 Pontas/Classe B abaixo do país que teve.
   function linhaAno(nome, extrair, ehPonta){
@@ -1023,7 +1060,7 @@ function renderMetasTabelaAnoPreco(){
     const corRS = ehPonta ? 'var(--warn)' : 'var(--accent2)';
     const corUS = ehPonta ? 'var(--text3)' : 'var(--accent)';
     const cells = [];
-    for(let m=1;m<=12;m++){
+    for(const m of _metasMesesExibir()){
       const d = extrair(m);
       const p = _preco(d);
       totValorRS += d.valorRS; totValorUS += d.valorUS; totSqmt += d.sqmt;
@@ -1107,7 +1144,7 @@ function _montarExportMetas(incluirGraficos){
     anualRS: paises.map(p=>{
       let tm=0,tr=0,tu=0;
       const meses = [];
-      for(let m=1;m<=12;m++){
+      for(const m of _metasMesesExibir()){
         const meta=(METAS_DATA[p]&&METAS_DATA[p][m])?METAS_DATA[p][m].valor:0, real=_realizadoEfetivo(p,m), us=_calcDado(METAS_REALIZADO_CALC,p,m).valorUS;
         tm+=meta; tr+=real; tu+=us; meses.push({meta, real, us});
       }
@@ -1116,7 +1153,7 @@ function _montarExportMetas(incluirGraficos){
     anualQtd: paises.map(p=>{
       let tm=0,tr=0;
       const meses = [];
-      for(let m=1;m<=12;m++){
+      for(const m of _metasMesesExibir()){
         const meta=(METAS_DATA[p]&&METAS_DATA[p][m])?METAS_DATA[p][m].qtd:0, real=_realizadoQtdEfetivo(p,m);
         tm+=meta; tr+=real; meses.push({meta, real});
       }
@@ -1126,7 +1163,7 @@ function _montarExportMetas(incluirGraficos){
       const linhaAno = (label, extrair) => {
         let trs=0,tus=0,tq=0;
         const meses = [];
-        for(let m=1;m<=12;m++){
+        for(const m of _metasMesesExibir()){
           const d=extrair(m);
           trs+=d.valorRS; tus+=d.valorUS; tq+=d.sqmt;
           meses.push({rs: d.sqmt?d.valorRS/d.sqmt:0, us: d.sqmt?d.valorUS/d.sqmt:0});
@@ -1138,6 +1175,9 @@ function _montarExportMetas(incluirGraficos){
       return arr;
     },[]),
   };
+  // 07/12/2026: meses exibidos na evolução e no acompanhamento anual; texto "2026" ou "Jan a Ago/2026"
+  dados.mesesAnual = _metasMesesExibir();
+  dados.anualTexto = _metasAnualTexto(ano);
   dados.secoesVisiveis = _metasSecoesVisiveis();
   if(incluirGraficos){
     // 04/11/2026: só os gráficos marcados no seletor; no modo "um por país" vai um gráfico por país
@@ -1153,9 +1193,9 @@ function _montarExportMetas(incluirGraficos){
       return g;
     };
     dados.graficos = [
-      graf('metasChartWrap', 'metasSecGrafRS', 'Evolução Mensal · Meta x Realizado (R$) · '+ano),
-      graf('metasChartPrecoWrap', 'metasSecGrafPreco', 'Evolução Mensal · Preço Médio (R$/m²) · '+ano),
-      graf('metasChartQtdWrap', 'metasSecGrafQtd', 'Evolução Mensal · Quantidade (m²) · '+ano),
+      graf('metasChartWrap', 'metasSecGrafRS', 'Evolução Mensal · Meta x Realizado (R$) · '+dados.anualTexto),
+      graf('metasChartPrecoWrap', 'metasSecGrafPreco', 'Evolução Mensal · Preço Médio (R$/m²) · '+dados.anualTexto),
+      graf('metasChartQtdWrap', 'metasSecGrafQtd', 'Evolução Mensal · Quantidade (m²) · '+dados.anualTexto),
     ].filter(Boolean);
   }
   return dados;

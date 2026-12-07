@@ -500,6 +500,12 @@ if ('serviceWorker' in navigator) {
             <div class="rel-filter-group"><label for="metasAnoComp">Comparar com</label>
               <select id="metasAnoComp" style="min-width:110px;" onchange="_metasAtualizarPendente()"></select>
             </div>
+            <!-- 07/12/2026: meses exibidos na evolução mensal e no acompanhamento anual (tela, PDF e XLSX) -->
+            <div class="rel-filter-group"><label for="metasExibir">Evolução e anual</label>
+              <select id="metasExibir" style="min-width:150px;" onchange="onMetasExibirChange()" title="Meses exibidos nos gráficos de evolução mensal e nas tabelas de acompanhamento anual">
+                <option value="ano">Ano completo</option><option value="periodo">Só o período</option>
+              </select>
+            </div>
             <button class="btn btn-primary" id="btnAplicarMetas" onclick="aplicarMetasPeriodo()">Aplicar</button>
             <button class="btn btn-secondary" onclick="abrirAddPaisMeta()">Adicionar país</button>
             <button class="btn btn-secondary" onclick="verPaisesControle()" title="Ver os nomes de País Destino usados no Controle, para conferir se batem com os países das Metas">Países no Controle</button>
@@ -613,7 +619,7 @@ if ('serviceWorker' in navigator) {
 
         <div class="rel-card" id="metasSecGrafRS">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · meta x realizado (global e por país) · <span class="metasAnoLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · meta x realizado (global e por país) · <span class="metasAnualLabel">—</span></span>
             <span class="metas-chart-opts">
               <select class="metas-modo-sel" data-chart-modo="metasChartWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
@@ -628,13 +634,13 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualRS">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (R$) · <span class="metasAnoLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (R$) · <span class="metasAnualLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAno" style="min-width:1350px;"></table></div>
         </div>
 
         <div class="rel-card" id="metasSecGrafPreco">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · preço médio (R$/m²) global e por país · <span class="metasAnoLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · preço médio (R$/m²) global e por país · <span class="metasAnualLabel">—</span></span>
             <span class="metas-chart-opts">
               <select class="metas-modo-sel" data-chart-modo="metasChartPrecoWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
@@ -649,13 +655,13 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualPreco">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (R$/m²) · <span class="metasAnoLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (R$/m²) · <span class="metasAnualLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAnoPreco" style="min-width:1350px;"></table></div>
         </div>
 
         <div class="rel-card" id="metasSecGrafQtd">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · quantidade (m²) global e por país · <span class="metasAnoLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · quantidade (m²) global e por país · <span class="metasAnualLabel">—</span></span>
             <span class="metas-chart-opts">
               <select class="metas-modo-sel" data-chart-modo="metasChartQtdWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
@@ -670,7 +676,7 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualQtd">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · quantidade (m²) · <span class="metasAnoLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · quantidade (m²) · <span class="metasAnualLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAnoQtd" style="min-width:1350px;"></table></div>
         </div>
       </div>
