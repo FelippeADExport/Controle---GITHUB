@@ -16,9 +16,26 @@ let METAS_ANO = null, METAS_MES = null, METAS_ANO_COMP = null;
 let _metasReqId = 0;
 const MESES_LABEL = ['','Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESES_ABREV = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-// 07/12/2026: Mês 0 = "Todos os Meses" — período = ano inteiro, cada mês comparado com o mesmo mês do ano de comparação
+// 07/12/2026: Mês 0 = vários meses — de METAS_MES_INI a METAS_MES_FIM ("Todos os Meses" = 1 a 12,
+// ou um período escolhido, ex.: janeiro a agosto); cada mês comparado com o mesmo mês do ano de comparação
+let METAS_MES_INI = 1, METAS_MES_FIM = 12;
 function _metasTodos(){ return METAS_MES===0; }
-function _metasMesesPeriodo(){ return _metasTodos() ? [1,2,3,4,5,6,7,8,9,10,11,12] : [METAS_MES||1]; }
+function _metasAnoInteiro(){ return METAS_MES_INI===1 && METAS_MES_FIM===12; }
+function _metasMesesPeriodo(){
+  if(!_metasTodos()) return [METAS_MES||1];
+  const r=[]; for(let m=METAS_MES_INI;m<=METAS_MES_FIM;m++) r.push(m); return r;
+}
+// "Jan a Ago/2026" (longo) ou "Jan-Ago/26" (curto)
+function _metasPeriodoTxt(ano, curto){
+  const ini=METAS_MES_INI, fim=METAS_MES_FIM;
+  const a = curto ? String(ano).slice(2) : String(ano);
+  if(ini===fim) return (curto?MESES_ABREV[ini]:MESES_LABEL[ini])+'/'+a;
+  return MESES_ABREV[ini]+(curto?'-':' a ')+MESES_ABREV[fim]+'/'+a;
+}
+function _metasPeriodoBadge(ano, comp){
+  return (_metasAnoInteiro() ? 'Todos os meses de '+ano : _metasPeriodoTxt(ano,false))
+    + ' · cada mês comparado com o mesmo mês de '+comp;
+}
 
 // Quais gráficos exibem o ano de comparação (salvo no navegador)
 const METAS_COMP_CHARTS_KEY = 'adexport_metas_comp_charts_v1';
@@ -63,17 +80,35 @@ function onMetasAnoInput(){
   _metasAtualizarPendente();
 }
 
+// Mês = "Período (de/até)": mostra os seletores De e Até
+function onMetasMesChange(){
+  const per = document.getElementById('metasMes').value==='p';
+  document.querySelectorAll('.metas-periodo-grp').forEach(el=>el.style.display = per ? '' : 'none');
+  _metasAtualizarPendente();
+}
+
 function _metasSelecao(){
-  const mes = parseInt(document.getElementById('metasMes').value);
+  const v = document.getElementById('metasMes').value;
+  // mes 0 = vários meses (ini..fim); "Todos os Meses" = 1 a 12
+  let mes, ini = 1, fim = 12;
+  if(v==='p'){
+    mes = 0;
+    ini = parseInt(document.getElementById('metasMesIni').value)||1;
+    fim = parseInt(document.getElementById('metasMesFim').value)||12;
+  } else {
+    const n = parseInt(v);
+    mes = isNaN(n) ? 1 : n;
+  }
   return {
     ano: parseInt(document.getElementById('metasAno').value)||0,
-    mes: isNaN(mes) ? 1 : mes,   // 0 = Todos os Meses
+    mes, ini, fim,
     comp: parseInt(document.getElementById('metasAnoComp').value)||0,
   };
 }
 function _metasPendente(){
   const s = _metasSelecao();
-  return s.ano!==METAS_ANO || s.mes!==METAS_MES || s.comp!==METAS_ANO_COMP;
+  return s.ano!==METAS_ANO || s.mes!==METAS_MES || s.comp!==METAS_ANO_COMP
+    || (s.mes===0 && (s.ini!==METAS_MES_INI || s.fim!==METAS_MES_FIM));
 }
 function _metasAtualizarPendente(){
   const msg = document.getElementById('metasPendenteMsg');
@@ -88,8 +123,10 @@ function aplicarMetasPeriodo(){
   if(!s.ano || s.ano<2000 || s.ano>2100){ showToast('Ano inválido','error'); return; }
   if(!s.comp) s.comp = s.ano-1;
   if(s.comp===s.ano){ showToast('Escolha um ano de comparação diferente do ano selecionado','warn'); return; }
+  if(s.mes===0 && s.ini>s.fim){ showToast('O mês "De" deve ser anterior ou igual ao mês "Até"','warn'); return; }
   const recarregar = s.ano!==METAS_ANO || s.comp!==METAS_ANO_COMP;
   METAS_ANO = s.ano; METAS_MES = s.mes; METAS_ANO_COMP = s.comp;
+  METAS_MES_INI = s.ini; METAS_MES_FIM = s.fim;
   _metasAtualizarPendente();
   if(recarregar) carregarMetasEDados();
   else { renderMetasInputs(); renderMetasResultado(); }
@@ -226,9 +263,9 @@ function _badgeVar(atual, anterior, rotulo){
   return `<span class="metas-var ${up?'metas-var-up':'metas-var-dn'}">${up?'▲':'▼'} ${fmtN(Math.abs(v))}%${rotulo?' vs '+rotulo:''}</span>`;
 }
 
-function _metasLabelMesAno(mes, ano){ return mes===0 ? 'Jan a Dez/'+ano : MESES_LABEL[mes]+'/'+ano; }
-function _metasLabelMesAnoCurto(mes, ano){ return mes===0 ? 'Jan-Dez/'+String(ano).slice(2) : MESES_ABREV[mes]+'/'+String(ano).slice(2); }
-function _metasLabelAcum(mes, ano){ if(mes===0) mes = 12; return mes===1 ? 'Jan/'+ano : 'Jan a '+MESES_ABREV[mes]+'/'+ano; }
+function _metasLabelMesAno(mes, ano){ return mes===0 ? _metasPeriodoTxt(ano,false) : MESES_LABEL[mes]+'/'+ano; }
+function _metasLabelMesAnoCurto(mes, ano){ return mes===0 ? _metasPeriodoTxt(ano,true) : MESES_ABREV[mes]+'/'+String(ano).slice(2); }
+function _metasLabelAcum(mes, ano){ if(mes===0) mes = METAS_MES_FIM; return mes===1 ? 'Jan/'+ano : 'Jan a '+MESES_ABREV[mes]+'/'+ano; }
 
 // Atualiza todos os rótulos de período da tela (sempre o período APLICADO)
 function _metasAtualizarLabels(){
@@ -236,7 +273,7 @@ function _metasAtualizarLabels(){
   const set=(sel,txt)=>document.querySelectorAll(sel).forEach(el=>el.textContent=txt);
   const tela=document.getElementById('subRelMetas');
   if(tela) tela.classList.toggle('metas-todos', mes===0);
-  set('.metasPeriodoTipo', mes===0 ? 'Ano' : 'Mês');
+  set('.metasPeriodoTipo', mes===0 ? (_metasAnoInteiro() ? 'Ano' : 'Período') : 'Mês');
   set('.metasMesAnoLabel', _metasLabelMesAno(mes,ano));
   set('.metasMesAnoCompLabel', _metasLabelMesAno(mes,comp));
   set('.metasAnoLabel', String(ano));
@@ -245,7 +282,7 @@ function _metasAtualizarLabels(){
   set('.metasAcumCompLabel', _metasLabelAcum(mes,comp));
   const badge=document.getElementById('metasPeriodoBadge');
   if(badge) badge.textContent = mes===0
-    ? 'Todos os meses de '+ano+' · cada mês comparado com o mesmo mês de '+comp
+    ? _metasPeriodoBadge(ano, comp)
     : _metasLabelMesAno(mes,ano)+' · comparando com '+_metasLabelMesAno(mes,comp);
   document.querySelectorAll('input[data-chart]').forEach(i=>i.checked=!!METAS_COMP_CHARTS[i.dataset.chart]);
   document.querySelectorAll('select[data-chart-modo]').forEach(sel=>sel.value=_chartModo(sel.dataset.chartModo));
@@ -257,7 +294,7 @@ const METAS_SECOES = [
   {id:'metasKpisMes', label:'Indicadores do mês'},
   {id:'metasSecAcum', label:'Acumulado do ano'},
   {id:'metasSecComp', label:'Comparativo por país'},
-  {id:'metasSecMesAMes', label:'Comparativo mês a mês (Todos os Meses)'},
+  {id:'metasSecMesAMes', label:'Comparativo mês a mês (Todos os Meses / Período)'},
   {id:'metasSecMR', label:'Meta x realizado'},
   {id:'metasSecPreco', label:'Preço médio por país'},
   {id:'metasSecGrafRS', label:'Evolução meta x realizado (R$)'},
@@ -493,7 +530,7 @@ function renderMetasResultado(){
     <div class="kpi-card" style="--kpi-color:var(--success)">
       <div class="kpi-label">Realizado US$</div>
       <div class="kpi-value" style="font-size:22px;">US$ ${fmt(g.realUS)}</div>
-      <div class="kpi-sub">valor faturado no ${mes===0?'ano':'mês'}</div>
+      <div class="kpi-sub">valor faturado no ${mes===0?(_metasAnoInteiro()?'ano':'período'):'mês'}</div>
     </div>
     <div class="kpi-card" style="--kpi-color:${(g.realRS-g.metaRS)>=0?'var(--success)':'var(--danger)'}">
       <div class="kpi-label">Déficit/Superávit</div>
@@ -608,7 +645,7 @@ function _metasMesAMesDados(){
   return ['GLOBAL'].concat(METAS_PAISES).map(pais=>{
     const meses = [];
     const tot = {qtd:0, qtdComp:0, rs:0, rsComp:0};
-    for(let m=1;m<=12;m++){
+    for(const m of _metasMesesPeriodo()){
       const x = {mes:m, qtd:_realizadoQtdEfetivo(pais,m), qtdComp:_realizadoQtdEfetivoComp(pais,m), rs:_realizadoEfetivo(pais,m), rsComp:_realizadoEfetivoComp(pais,m)};
       x.varQtd = _varPct(x.qtd, x.qtdComp); x.varRS = _varPct(x.rs, x.rsComp);
       tot.qtd+=x.qtd; tot.qtdComp+=x.qtdComp; tot.rs+=x.rs; tot.rsComp+=x.rsComp;
@@ -1038,7 +1075,11 @@ function _montarExportMetas(incluirGraficos){
   const g = linhas[0];
   const dados = {
     ano, mes, anoComp: comp,
-    todos: mes===0,   // "Todos os Meses"
+    todos: mes===0,   // vários meses ("Todos os Meses" ou período de/até)
+    mesIni: METAS_MES_INI, mesFim: METAS_MES_FIM,
+    periodoTexto: mes===0 ? _metasPeriodoBadge(ano, comp) : '',
+    periodoArq: mes===0 ? (_metasAnoInteiro() ? 'TodosMeses' : MESES_ABREV[METAS_MES_INI]+'-'+MESES_ABREV[METAS_MES_FIM]) : '',
+    anoInteiro: mes===0 && _metasAnoInteiro(),
     mesAMes: mes===0 ? _metasMesAMesDados().map(p=>Object.assign({}, p, {pais:nome(p.pais)})) : [],
     mesLabel: _metasLabelMesAno(mes,ano), mesCompLabel: _metasLabelMesAno(mes,comp),
     acumLabel: _metasLabelAcum(mes,ano), acumCompLabel: _metasLabelAcum(mes,comp),
