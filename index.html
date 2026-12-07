@@ -472,6 +472,7 @@ if ('serviceWorker' in navigator) {
             <div class="rel-filter-group"><label for="metasAno">Ano</label><input type="number" id="metasAno" oninput="onMetasAnoInput()"></div>
             <div class="rel-filter-group"><label for="metasMes">Mês</label>
               <select id="metasMes" style="min-width:140px;" onchange="_metasAtualizarPendente()">
+                <option value="0">Todos os Meses</option>
                 <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
                 <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
                 <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
@@ -502,8 +503,8 @@ if ('serviceWorker' in navigator) {
           <div class="rel-card-body"><div id="metasSecoesWrap" class="secoes-wrap"></div></div>
         </div>
 
-        <div class="rel-card">
-          <div class="rel-card-header"><span class="rel-card-title">Metas e realizado do mês · <span class="metasMesAnoLabel">—</span></span></div>
+        <div class="rel-card metas-so-mes" id="metasCardInputs">
+          <div class="rel-card-header"><span class="rel-card-title">Metas e realizado do mês ·<span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body">
             <div style="overflow-x:auto;">
               <div class="metas-grid-row" style="margin-bottom:8px;">
@@ -527,7 +528,7 @@ if ('serviceWorker' in navigator) {
 
         <div class="rel-kpis" id="metasKpisMes"></div>
 
-        <div class="rel-card" id="metasSecAcum">
+        <div class="rel-card metas-so-mes" id="metasSecAcum">
           <div class="rel-card-header"><span class="rel-card-title">Acumulado do ano · <span class="metasAcumLabel">—</span> x <span class="metasAcumCompLabel">—</span></span></div>
           <div class="rel-card-body"><div class="rel-kpis" id="metasKpisAcum" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0;"></div></div>
         </div>
@@ -539,19 +540,40 @@ if ('serviceWorker' in navigator) {
               <thead>
                 <tr>
                   <th rowspan="2">País</th>
-                  <th colspan="3" style="text-align:center;">Mês (m²)</th>
-                  <th colspan="3" style="text-align:center;">Mês (R$)</th>
-                  <th colspan="3" style="text-align:center;">Acumulado (m²)</th>
-                  <th colspan="3" style="text-align:center;">Acumulado (R$)</th>
+                  <th colspan="3" style="text-align:center;"><span class="metasPeriodoTipo">Mês</span> (m²)</th>
+                  <th colspan="3" style="text-align:center;"><span class="metasPeriodoTipo">Mês</span> (R$)</th>
+                  <th colspan="3" style="text-align:center;" class="metas-so-mes">Acumulado (m²)</th>
+                  <th colspan="3" style="text-align:center;" class="metas-so-mes">Acumulado (R$)</th>
                 </tr>
                 <tr>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasAnoLabel metas-so-mes">—</th><th class="num metasAnoCompLabel metas-so-mes">—</th><th class="num metas-so-mes">Var.</th>
+                  <th class="num metasAnoLabel metas-so-mes">—</th><th class="num metasAnoCompLabel metas-so-mes">—</th><th class="num metas-so-mes">Var.</th>
+                </tr>
+              </thead>
+              <tbody id="metasCompPaisBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 07/12/2026: só no modo "Todos os Meses" — cada mês x o mesmo mês do ano de comparação -->
+        <div class="rel-card metas-so-todos" id="metasSecMesAMes">
+          <div class="rel-card-header"><span class="rel-card-title">Comparativo mês a mês · <span class="metasAnoLabel">—</span> x <span class="metasAnoCompLabel">—</span></span></div>
+          <div class="rel-card-body rolavel">
+            <table class="pedidos-det-table" style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th rowspan="2">Mês</th>
+                  <th colspan="3" style="text-align:center;">Quantidade (m²)</th>
+                  <th colspan="3" style="text-align:center;">Financeiro (R$)</th>
+                </tr>
+                <tr>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                 </tr>
               </thead>
-              <tbody id="metasCompPaisBody"></tbody>
+              <tbody id="metasMesAMesBody"></tbody>
             </table>
           </div>
         </div>
