@@ -1097,7 +1097,7 @@ if ('serviceWorker' in navigator) {
     <div class="modal-header"><div><div class="modal-title">Vincular arquivos</div><div class="modal-sub">Vinculação em lote</div></div></div>
     <div class="modal-body">
       <p>Busca arquivos na pasta do Drive pelo número da proforma e <strong>substitui os links existentes</strong> em todos os registros.</p>
-      <p>Se houver dois arquivos com o mesmo número, o último encontrado será usado.</p>
+      <p>Se houver mais de um arquivo com o mesmo número (proforma ou invoice), vale o <strong>mais recente</strong>. Os antigos são movidos para a subpasta <strong>Substituídos</strong> com o nome "Invoice/Proforma nº até dd-mm-aaaa".</p>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="fecharModal('modalVincular')">Cancelar</button>
