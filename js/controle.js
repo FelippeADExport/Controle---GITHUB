@@ -569,10 +569,7 @@ function _executarVincular(){
       if(d.novosProforma) partes.push(d.novosProforma+' proforma(s) nova(s)');
       if(d.alteradosProforma) partes.push(d.alteradosProforma+' proforma(s) com link atualizado');
       if(d.marcadosInvoice) partes.push(d.marcadosInvoice+' invoice(s) novo(s)');
-      if(d.alteradosInvoice) partes.push(d.alteradosInvoice+' invoice(s) com link atualizado');
-      if(d.arquivados) partes.push(d.arquivados+' arquivo(s) antigo(s) movido(s) para "Substituídos"');
       showToast(partes.length ? 'Vinculados: '+partes.join(' · ') : 'Nenhum arquivo novo para vincular','success');
-      if(d.avisos&&d.avisos.length) showToast('Não foi possível arquivar: '+d.avisos.join(' | '),'error');
       if(partes.length)loadControle();
     } else {
       showToast('Erro: '+d.error,'error');
