@@ -338,7 +338,8 @@ if ('serviceWorker' in navigator) {
       </div>
       <div class="sub-abas">
         <button class="sub-aba active" id="subRelControleBtn" onclick="switchRelTab('controle')">Controle</button>
-        <button class="sub-aba" id="subRelMetasBtn" onclick="switchRelTab('metas')">Metas</button>
+        <button class="sub-aba" id="subRelMetaMensalBtn" onclick="switchRelTab('metaMensal')">Meta Mensal</button>
+        <button class="sub-aba" id="subRelMetaAnualBtn" onclick="switchRelTab('metaAnual')">Meta Anual</button>
       </div>
 
       <!-- ===== CONTROLE ===== -->
@@ -464,24 +465,23 @@ if ('serviceWorker' in navigator) {
         </div>
       </div>
 
-      <!-- ===== METAS ===== -->
+      <!-- ===== META MENSAL e META ANUAL (mesma tela; classe metas-anual em #subRelMetas = Meta Anual) ===== -->
       <div id="subRelMetas" style="display:none;">
         <div class="rel-hero">
-          <p class="page-sub" style="margin:0 0 14px;">Lance as metas do mês e acompanhe o realizado (calculado a partir das NFs).</p>
+          <p class="page-sub metas-so-mes" style="margin:0 0 14px;">Lance as metas do mês e acompanhe o realizado (calculado a partir das NFs).</p>
+          <p class="page-sub metas-so-ano" style="margin:0 0 14px;">Acompanhe metas, preço médio e quantidade no ano inteiro ou em parte dele. As metas são lançadas na aba Meta Mensal.</p>
           <div class="rel-filters">
             <div class="rel-filter-group"><label for="metasAno">Ano</label><input type="number" id="metasAno" oninput="onMetasAnoInput()"></div>
-            <div class="rel-filter-group"><label for="metasMes">Mês</label>
-              <select id="metasMes" style="min-width:140px;" onchange="onMetasMesChange()">
-                <option value="0">Todos os Meses</option>
-                <option value="p">Período (de/até)</option>
+            <div class="rel-filter-group metas-so-mes"><label for="metasMes">Mês</label>
+              <select id="metasMes" style="min-width:140px;" onchange="_metasAtualizarPendente()">
                 <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
                 <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
                 <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
                 <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
               </select>
             </div>
-            <!-- 07/12/2026: período personalizado (ex.: janeiro a agosto), só quando Mês = "Período (de/até)" -->
-            <div class="rel-filter-group metas-periodo-grp" style="display:none;"><label for="metasMesIni">De</label>
+            <!-- Meta Anual: ano inteiro ou parte dele (ex.: março a junho) -->
+            <div class="rel-filter-group metas-so-ano"><label for="metasMesIni">De</label>
               <select id="metasMesIni" style="min-width:120px;" onchange="_metasAtualizarPendente()">
                 <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
                 <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
@@ -489,7 +489,7 @@ if ('serviceWorker' in navigator) {
                 <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
               </select>
             </div>
-            <div class="rel-filter-group metas-periodo-grp" style="display:none;"><label for="metasMesFim">Até</label>
+            <div class="rel-filter-group metas-so-ano"><label for="metasMesFim">Até</label>
               <select id="metasMesFim" style="min-width:120px;" onchange="_metasAtualizarPendente()">
                 <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
                 <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
@@ -500,15 +500,9 @@ if ('serviceWorker' in navigator) {
             <div class="rel-filter-group"><label for="metasAnoComp">Comparar com</label>
               <select id="metasAnoComp" style="min-width:110px;" onchange="_metasAtualizarPendente()"></select>
             </div>
-            <!-- 07/12/2026: meses exibidos na evolução mensal e no acompanhamento anual (tela, PDF e XLSX) -->
-            <div class="rel-filter-group"><label for="metasExibir">Evolução e anual</label>
-              <select id="metasExibir" style="min-width:150px;" onchange="onMetasExibirChange()" title="Meses exibidos nos gráficos de evolução mensal e nas tabelas de acompanhamento anual">
-                <option value="ano">Ano completo</option><option value="periodo">Só o período</option>
-              </select>
-            </div>
             <button class="btn btn-primary" id="btnAplicarMetas" onclick="aplicarMetasPeriodo()">Aplicar</button>
-            <button class="btn btn-secondary" onclick="abrirAddPaisMeta()">Adicionar país</button>
-            <button class="btn btn-secondary" onclick="verPaisesControle()" title="Ver os nomes de País Destino usados no Controle, para conferir se batem com os países das Metas">Países no Controle</button>
+            <button class="btn btn-secondary metas-so-mes" onclick="abrirAddPaisMeta()">Adicionar país</button>
+            <button class="btn btn-secondary metas-so-mes" onclick="verPaisesControle()" title="Ver os nomes de País Destino usados no Controle, para conferir se batem com os países das Metas">Países no Controle</button>
           </div>
           <div class="rel-acoes">
             <div>
@@ -550,12 +544,8 @@ if ('serviceWorker' in navigator) {
           </div>
         </div>
 
-        <div class="rel-kpis" id="metasKpisMes"></div>
-
-        <div class="rel-card metas-so-mes" id="metasSecAcum">
-          <div class="rel-card-header"><span class="rel-card-title">Acumulado do ano · <span class="metasAcumLabel">—</span> x <span class="metasAcumCompLabel">—</span></span></div>
-          <div class="rel-card-body"><div class="rel-kpis" id="metasKpisAcum" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0;"></div></div>
-        </div>
+        <div class="rel-kpis metas-kpis" id="metasKpisMes"></div>
+        <div class="rel-kpis metas-kpis" id="metasKpisAno"></div>
 
         <div class="rel-card" id="metasSecComp">
           <div class="rel-card-header"><span class="rel-card-title">Comparativo por país · <span class="metasMesAnoLabel">—</span> x <span class="metasMesAnoCompLabel">—</span></span></div>
@@ -564,40 +554,19 @@ if ('serviceWorker' in navigator) {
               <thead>
                 <tr>
                   <th rowspan="2">País</th>
-                  <th colspan="3" style="text-align:center;"><span class="metasPeriodoTipo">Mês</span> (m²)</th>
-                  <th colspan="3" style="text-align:center;"><span class="metasPeriodoTipo">Mês</span> (R$)</th>
-                  <th colspan="3" style="text-align:center;" class="metas-so-mes">Acumulado (m²)</th>
-                  <th colspan="3" style="text-align:center;" class="metas-so-mes">Acumulado (R$)</th>
+                  <th colspan="3" style="text-align:center;">Mês (m²)</th>
+                  <th colspan="3" style="text-align:center;">Mês (R$)</th>
+                  <th colspan="3" style="text-align:center;">Acumulado (m²)</th>
+                  <th colspan="3" style="text-align:center;">Acumulado (R$)</th>
                 </tr>
                 <tr>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
-                  <th class="num metasAnoLabel metas-so-mes">—</th><th class="num metasAnoCompLabel metas-so-mes">—</th><th class="num metas-so-mes">Var.</th>
-                  <th class="num metasAnoLabel metas-so-mes">—</th><th class="num metasAnoCompLabel metas-so-mes">—</th><th class="num metas-so-mes">Var.</th>
-                </tr>
-              </thead>
-              <tbody id="metasCompPaisBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- 07/12/2026: só no modo "Todos os Meses" — cada mês x o mesmo mês do ano de comparação -->
-        <div class="rel-card metas-so-todos" id="metasSecMesAMes">
-          <div class="rel-card-header"><span class="rel-card-title">Comparativo mês a mês · <span class="metasMesAnoLabel">—</span> x <span class="metasMesAnoCompLabel">—</span></span></div>
-          <div class="rel-card-body rolavel">
-            <table class="pedidos-det-table" style="min-width:760px;">
-              <thead>
-                <tr>
-                  <th rowspan="2">Mês</th>
-                  <th colspan="3" style="text-align:center;">Quantidade (m²)</th>
-                  <th colspan="3" style="text-align:center;">Financeiro (R$)</th>
-                </tr>
-                <tr>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                   <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
                 </tr>
               </thead>
-              <tbody id="metasMesAMesBody"></tbody>
+              <tbody id="metasCompPaisBody"></tbody>
             </table>
           </div>
         </div>
@@ -619,8 +588,11 @@ if ('serviceWorker' in navigator) {
 
         <div class="rel-card" id="metasSecGrafRS">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · meta x realizado (global e por país) · <span class="metasAnualLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · meta x realizado (global e por país) · <span class="metasMesAnoLabel">—</span></span>
             <span class="metas-chart-opts">
+              <select class="metas-modo-sel" data-chart-moeda="metasChartWrap" onchange="toggleMoedaChart(this)" title="Moeda do gráfico. Em US$, a meta é convertida pela cotação média das NFs de cada mês" aria-label="Moeda do gráfico">
+                <option value="rs">R$</option><option value="us">US$</option>
+              </select>
               <select class="metas-modo-sel" data-chart-modo="metasChartWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
               </select>
@@ -634,14 +606,17 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualRS">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (R$) · <span class="metasAnualLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (R$) · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAno" style="min-width:1350px;"></table></div>
         </div>
 
         <div class="rel-card" id="metasSecGrafPreco">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · preço médio (R$/m²) global e por país · <span class="metasAnualLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · preço médio (<span class="metasMoedaPrecoLabel">R$</span>/m²) global e por país · <span class="metasMesAnoLabel">—</span></span>
             <span class="metas-chart-opts">
+              <select class="metas-modo-sel" data-chart-moeda="metasChartPrecoWrap" onchange="toggleMoedaChart(this)" title="Moeda do gráfico. Em US$, a meta é convertida pela cotação média das NFs de cada mês" aria-label="Moeda do gráfico">
+                <option value="rs">R$</option><option value="us">US$</option>
+              </select>
               <select class="metas-modo-sel" data-chart-modo="metasChartPrecoWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
               </select>
@@ -655,13 +630,13 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualPreco">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (R$/m²) · <span class="metasAnualLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (R$/m²) · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAnoPreco" style="min-width:1350px;"></table></div>
         </div>
 
         <div class="rel-card" id="metasSecGrafQtd">
           <div class="rel-card-header">
-            <span class="rel-card-title">Evolução mensal · quantidade (m²) global e por país · <span class="metasAnualLabel">—</span></span>
+            <span class="rel-card-title">Evolução mensal · quantidade (m²) global e por país · <span class="metasMesAnoLabel">—</span></span>
             <span class="metas-chart-opts">
               <select class="metas-modo-sel" data-chart-modo="metasChartQtdWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
@@ -676,8 +651,28 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualQtd">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · quantidade (m²) · <span class="metasAnualLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · quantidade (m²) · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAnoQtd" style="min-width:1350px;"></table></div>
+        </div>
+
+        <div class="rel-card" id="metasSecMesAMes">
+          <div class="rel-card-header"><span class="rel-card-title">Comparativo mês a mês · <span class="metasMesAnoLabel">—</span> x <span class="metasMesAnoCompLabel">—</span></span></div>
+          <div class="rel-card-body rolavel">
+            <table class="pedidos-det-table" style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th rowspan="2">Mês</th>
+                  <th colspan="3" style="text-align:center;">Quantidade (m²)</th>
+                  <th colspan="3" style="text-align:center;">Financeiro (R$)</th>
+                </tr>
+                <tr>
+                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
+                </tr>
+              </thead>
+              <tbody id="metasMesAMesBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

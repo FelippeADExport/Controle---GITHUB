@@ -1,5 +1,5 @@
 // ============================================================
-// ABA RELATÓRIOS > METAS: metas por país, realizado (das NFs ou
+// ABA RELATÓRIOS > META MENSAL / META ANUAL: metas por país, realizado (das NFs ou
 // editado à mão), comparativo com outro ano, gráficos e exportação
 // ============================================================
 let METAS_PAISES = [];
@@ -16,8 +16,10 @@ let METAS_ANO = null, METAS_MES = null, METAS_ANO_COMP = null;
 let _metasReqId = 0;
 const MESES_LABEL = ['','Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESES_ABREV = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-// 07/12/2026: Mês 0 = vários meses — de METAS_MES_INI a METAS_MES_FIM ("Todos os Meses" = 1 a 12,
-// ou um período escolhido, ex.: janeiro a agosto); cada mês comparado com o mesmo mês do ano de comparação
+// 21/12/2026: duas abas com a mesma tela. 'mensal' = um mês (METAS_MES 1 a 12);
+// 'anual' = METAS_MES 0, de METAS_MES_INI a METAS_MES_FIM (ano inteiro ou parte dele, ex.: março a junho)
+let METAS_ABA = 'mensal';
+let METAS_CARREGADO = false;   // já recebeu os dados do servidor ao menos uma vez
 let METAS_MES_INI = 1, METAS_MES_FIM = 12;
 function _metasTodos(){ return METAS_MES===0; }
 function _metasAnoInteiro(){ return METAS_MES_INI===1 && METAS_MES_FIM===12; }
@@ -26,42 +28,17 @@ function _metasMesesPeriodo(){
   const r=[]; for(let m=METAS_MES_INI;m<=METAS_MES_FIM;m++) r.push(m); return r;
 }
 // "Jan a Ago/2026" (longo) ou "Jan-Ago/26" (curto)
+// Ano inteiro: só o ano ("2026")
 function _metasPeriodoTxt(ano, curto){
+  if(_metasAnoInteiro()) return String(ano);
   const ini=METAS_MES_INI, fim=METAS_MES_FIM;
   const a = curto ? String(ano).slice(2) : String(ano);
   if(ini===fim) return (curto?MESES_ABREV[ini]:MESES_LABEL[ini])+'/'+a;
   return MESES_ABREV[ini]+(curto?'-':' a ')+MESES_ABREV[fim]+'/'+a;
 }
-// 07/12/2026: meses exibidos na evolução mensal e no acompanhamento anual (salvo no navegador).
-// 'ano' = Jan a Dez; 'periodo' = só os meses do período (um mês só = Jan até esse mês)
-const METAS_EXIBIR_KEY = 'adexport_metas_exibir_v1';
-let METAS_EXIBIR = (function(){ try{ return localStorage.getItem(METAS_EXIBIR_KEY)==='periodo' ? 'periodo' : 'ano'; }catch(e){ return 'ano'; } })();
-function _metasMesesExibir(){
-  if(METAS_EXIBIR!=='periodo') return [1,2,3,4,5,6,7,8,9,10,11,12];
-  if(_metasTodos()) return _metasMesesPeriodo();
-  const r=[]; for(let m=1;m<=(METAS_MES||1);m++) r.push(m); return r;
-}
-function _metasExibeAnoCompleto(){ return _metasMesesExibir().length===12; }
-// "2026" ou "Jan a Ago/2026" nos títulos da evolução mensal e do acompanhamento anual
-function _metasAnualTexto(ano){
-  const ms = _metasMesesExibir();
-  if(ms.length===12) return String(ano);
-  return (ms.length===1 ? MESES_LABEL[ms[0]] : MESES_ABREV[ms[0]]+' a '+MESES_ABREV[ms[ms.length-1]])+'/'+ano;
-}
-function _metasAtualizarAnualLabel(){
-  document.querySelectorAll('.metasAnualLabel').forEach(el=>el.textContent=_metasAnualTexto(METAS_ANO));
-}
-function onMetasExibirChange(){
-  METAS_EXIBIR = document.getElementById('metasExibir').value==='periodo' ? 'periodo' : 'ano';
-  try{ localStorage.setItem(METAS_EXIBIR_KEY, METAS_EXIBIR); }catch(e){}
-  if(!METAS_ANO) return;
-  _metasAtualizarAnualLabel();
-  renderMetasChartGlobal(); renderMetasChartQtd(); renderMetasChartPreco();
-  renderMetasTabelaAno(); renderMetasTabelaAnoQtd(); renderMetasTabelaAnoPreco();
-}
 function _metasPeriodoBadge(ano, comp){
-  return (_metasAnoInteiro() ? 'Todos os meses de '+ano : _metasPeriodoTxt(ano,false))
-    + ' · cada mês comparado com o mesmo mês de '+comp;
+  return (_metasAnoInteiro() ? 'Ano de '+ano : _metasPeriodoTxt(ano,false))
+    + ' · comparado com o mesmo período de '+comp;
 }
 
 // Quais gráficos exibem o ano de comparação (salvo no navegador)
@@ -69,7 +46,10 @@ const METAS_COMP_CHARTS_KEY = 'adexport_metas_comp_charts_v1';
 let METAS_COMP_CHARTS = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_COMP_CHARTS_KEY))||{}; }catch(e){ return {}; } })();
 function _salvarCompCharts(){ try{ localStorage.setItem(METAS_COMP_CHARTS_KEY, JSON.stringify(METAS_COMP_CHARTS)); }catch(e){} }
 
-function initMetas(){
+// jaAberta = trocou entre Meta Mensal e Meta Anual: usa os dados já carregados, sem ir ao servidor
+function initMetas(aba, jaAberta){
+  METAS_ABA = aba;
+  document.getElementById('subRelMetas').classList.toggle('metas-anual', aba==='anual');
   const now = new Date();
   const elAno = document.getElementById('metasAno');
   if(!elAno.value) elAno.value = now.getFullYear();
@@ -79,11 +59,12 @@ function initMetas(){
     const ano = parseInt(elAno.value)||now.getFullYear();
     _metasPopularAnosComp(ano, ano-1);
     METAS_ANO = ano;
-    METAS_MES = now.getMonth()+1;
     METAS_ANO_COMP = ano-1;
   }
+  METAS_MES = _metasSelecao().mes;
   _metasAtualizarPendente();
-  carregarMetasPaises();
+  if(jaAberta && METAS_CARREGADO){ renderMetasInputs(); renderMetasResultado(); }
+  else carregarMetasPaises();
 }
 
 // Monta o seletor "Comparar com": anos com dados + ano anterior ao selecionado (nunca o próprio ano)
@@ -107,29 +88,14 @@ function onMetasAnoInput(){
   _metasAtualizarPendente();
 }
 
-// Mês = "Período (de/até)": mostra os seletores De e Até
-function onMetasMesChange(){
-  const per = document.getElementById('metasMes').value==='p';
-  document.querySelectorAll('.metas-periodo-grp').forEach(el=>el.style.display = per ? '' : 'none');
-  _metasAtualizarPendente();
-}
-
+// Meta Anual: mes 0 = vários meses (ini..fim). Meta Mensal: o mês escolhido
 function _metasSelecao(){
-  const v = document.getElementById('metasMes').value;
-  // mes 0 = vários meses (ini..fim); "Todos os Meses" = 1 a 12
-  let mes, ini = 1, fim = 12;
-  if(v==='p'){
-    mes = 0;
-    ini = parseInt(document.getElementById('metasMesIni').value)||1;
-    fim = parseInt(document.getElementById('metasMesFim').value)||12;
-  } else {
-    const n = parseInt(v);
-    mes = isNaN(n) ? 1 : n;
-  }
+  const num = id => parseInt(document.getElementById(id).value)||0;
   return {
-    ano: parseInt(document.getElementById('metasAno').value)||0,
-    mes, ini, fim,
-    comp: parseInt(document.getElementById('metasAnoComp').value)||0,
+    ano: num('metasAno'),
+    mes: METAS_ABA==='anual' ? 0 : (num('metasMes')||1),
+    ini: num('metasMesIni')||1, fim: num('metasMesFim')||12,
+    comp: num('metasAnoComp'),
   };
 }
 function _metasPendente(){
@@ -153,7 +119,7 @@ function aplicarMetasPeriodo(){
   if(s.mes===0 && s.ini>s.fim){ showToast('O mês "De" deve ser anterior ou igual ao mês "Até"','warn'); return; }
   const recarregar = s.ano!==METAS_ANO || s.comp!==METAS_ANO_COMP;
   METAS_ANO = s.ano; METAS_MES = s.mes; METAS_ANO_COMP = s.comp;
-  METAS_MES_INI = s.ini; METAS_MES_FIM = s.fim;
+  if(s.mes===0){ METAS_MES_INI = s.ini; METAS_MES_FIM = s.fim; }
   _metasAtualizarPendente();
   if(recarregar) carregarMetasEDados();
   else { renderMetasInputs(); renderMetasResultado(); }
@@ -212,6 +178,7 @@ function carregarMetasEDados(){
     fim();
     const d=JSON.parse(r);
     if(!d.success){ showToast('Erro: '+d.error,'error'); return; }
+    METAS_CARREGADO = true;
     METAS_DATA = d.metas || {};
     METAS_REALIZADO_CALC = d.realizado || {porPais:{},global:{}};
     METAS_REALIZADO_CALC_COMP = d.realizadoComp || {porPais:{},global:{}};
@@ -298,52 +265,49 @@ function _metasLabelAcum(mes, ano){ if(mes===0) mes = METAS_MES_FIM; return mes=
 function _metasAtualizarLabels(){
   const mes=METAS_MES ?? 1, ano=METAS_ANO, comp=METAS_ANO_COMP;
   const set=(sel,txt)=>document.querySelectorAll(sel).forEach(el=>el.textContent=txt);
-  const tela=document.getElementById('subRelMetas');
-  if(tela) tela.classList.toggle('metas-todos', mes===0);
-  set('.metasPeriodoTipo', mes===0 ? (_metasAnoInteiro() ? 'Ano' : 'Período') : 'Mês');
   set('.metasMesAnoLabel', _metasLabelMesAno(mes,ano));
   set('.metasMesAnoCompLabel', _metasLabelMesAno(mes,comp));
   set('.metasAnoLabel', String(ano));
   set('.metasAnoCompLabel', String(comp));
-  set('.metasAcumLabel', _metasLabelAcum(mes,ano));
-  set('.metasAcumCompLabel', _metasLabelAcum(mes,comp));
   const badge=document.getElementById('metasPeriodoBadge');
   if(badge) badge.textContent = mes===0
     ? _metasPeriodoBadge(ano, comp)
     : _metasLabelMesAno(mes,ano)+' · comparando com '+_metasLabelMesAno(mes,comp);
   document.querySelectorAll('input[data-chart]').forEach(i=>i.checked=!!METAS_COMP_CHARTS[i.dataset.chart]);
   document.querySelectorAll('select[data-chart-modo]').forEach(sel=>sel.value=_chartModo(sel.dataset.chartModo));
-  const selExibir = document.getElementById('metasExibir');
-  if(selExibir) selExibir.value = METAS_EXIBIR;
-  _metasAtualizarAnualLabel();
+  document.querySelectorAll('select[data-chart-moeda]').forEach(sel=>sel.value=_chartMoeda(sel.dataset.chartMoeda));
+  set('.metasMoedaPrecoLabel', _chartMoedaTxt('metasChartPrecoWrap'));
   _initMetasSecoes();
 }
 
 // 04/11/2026: seletor de campos do Relatório de Metas (tela, PDF e XLSX), igual ao Controle
+// 21/12/2026: cada aba (Meta Mensal / Meta Anual) tem os seus campos
 const METAS_SECOES = [
-  {id:'metasKpisMes', label:'Indicadores do mês'},
-  {id:'metasSecAcum', label:'Acumulado do ano'},
-  {id:'metasSecComp', label:'Comparativo por país'},
-  {id:'metasSecMesAMes', label:'Comparativo mês a mês (Todos os Meses / Período)'},
-  {id:'metasSecMR', label:'Meta x realizado'},
-  {id:'metasSecPreco', label:'Preço médio por país'},
-  {id:'metasSecGrafRS', label:'Evolução meta x realizado (R$)'},
-  {id:'metasSecAnualRS', label:'Anual · financeiro (R$)'},
-  {id:'metasSecGrafPreco', label:'Evolução preço médio'},
-  {id:'metasSecAnualPreco', label:'Anual · preço médio'},
-  {id:'metasSecGrafQtd', label:'Evolução quantidade (m²)'},
-  {id:'metasSecAnualQtd', label:'Anual · quantidade (m²)'},
+  {aba:'mensal', id:'metasKpisMes', label:'Indicadores do mês'},
+  {aba:'mensal', id:'metasSecComp', label:'Comparativo por país'},
+  {aba:'mensal', id:'metasSecMR', label:'Meta x realizado'},
+  {aba:'mensal', id:'metasSecPreco', label:'Preço médio por país'},
+  {aba:'anual', id:'metasKpisAno', label:'Indicadores do ano'},
+  {aba:'anual', id:'metasSecGrafRS', label:'Evolução meta x realizado'},
+  {aba:'anual', id:'metasSecAnualRS', label:'Anual · financeiro (R$)'},
+  {aba:'anual', id:'metasSecGrafPreco', label:'Evolução preço médio'},
+  {aba:'anual', id:'metasSecAnualPreco', label:'Anual · preço médio'},
+  {aba:'anual', id:'metasSecGrafQtd', label:'Evolução quantidade (m²)'},
+  {aba:'anual', id:'metasSecAnualQtd', label:'Anual · quantidade (m²)'},
+  {aba:'anual', id:'metasSecMesAMes', label:'Comparativo mês a mês'},
 ];
 const METAS_SECOES_STORAGE_KEY = 'adexport_metas_secoes_v1';
 let _metasSecoesState = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_SECOES_STORAGE_KEY))||{}; }catch(e){ return {}; } })();
 function _salvarMetasSecoesStorage(){ try{ localStorage.setItem(METAS_SECOES_STORAGE_KEY, JSON.stringify(_metasSecoesState)); }catch(e){} }
-function _metasSecaoVisivel(id){ return _metasSecoesState[id]!==false; }
+function _metasSecaoVisivel(id){ return _metasSecoesState[id]!==false && METAS_SECOES.some(s=>s.id===id && s.aba===METAS_ABA); }
 function _metasSecoesVisiveis(){ return Object.assign({}, ...METAS_SECOES.map(s=>({[s.id]: _metasSecaoVisivel(s.id)}))); }
 function _initMetasSecoes(){
   const wrap = document.getElementById('metasSecoesWrap');
   if(!wrap) return;
-  if(!wrap.children.length){
-    METAS_SECOES.forEach(sec=>{
+  if(wrap.dataset.aba!==METAS_ABA){
+    wrap.dataset.aba = METAS_ABA;
+    wrap.innerHTML = '';
+    METAS_SECOES.filter(sec=>sec.aba===METAS_ABA).forEach(sec=>{
       if(_metasSecoesState[sec.id]===undefined) _metasSecoesState[sec.id]=true;
       const btn=document.createElement('button');
       btn.className='col-toggle-btn'+(_metasSecoesState[sec.id]?' visible':'');
@@ -366,7 +330,7 @@ function _aplicarMetasSecoesVisibilidade(redesenhar){
     if(el) el.style.display = _metasSecaoVisivel(sec.id) ? '' : 'none';
   });
   // Gráfico que estava oculto é redesenhado ao reaparecer (a largura depende da tela)
-  if(redesenhar && METAS_ANO){ renderMetasChartGlobal(); renderMetasChartQtd(); renderMetasChartPreco(); }
+  if(redesenhar && METAS_ABA==='anual'){ renderMetasChartGlobal(); renderMetasChartQtd(); renderMetasChartPreco(); }
 }
 
 // Soma o calculado das NFs de um país/GLOBAL nos meses informados
@@ -376,32 +340,42 @@ function _somaCalc(calc, pais, meses){
   return t;
 }
 
-// Todos os números de um país (ou GLOBAL) para o período aplicado (um mês, ou o ano inteiro
-// em "Todos os Meses"), o acumulado do ano e a comparação
+// 21/12/2026: a meta só é cadastrada em R$. Para mostrar meta e déficit/superávit em US$, converte pela
+// cotação média das NFs do mês (R$ faturado / US$ faturado, Global); mês sem NF usa a média do ano.
+// 0 = sem nenhuma NF no ano
+function _cotacaoMetas(mes){
+  const cot = d => d.valorRS>0 && d.valorUS>0 ? d.valorRS/d.valorUS : 0;
+  return cot(_calcDado(METAS_REALIZADO_CALC, 'GLOBAL', mes)) || cot(_somaCalc(METAS_REALIZADO_CALC, 'GLOBAL', [1,2,3,4,5,6,7,8,9,10,11,12]));
+}
+function _rsParaUS(valorRS, mes){ const c = _cotacaoMetas(mes); return c ? valorRS/c : 0; }
+
+// Todos os números de um país (ou GLOBAL) para o período aplicado (um mês na Meta Mensal,
+// vários na Meta Anual), o acumulado do ano e a comparação
 function _metasDadosPais(pais){
   const meses = _metasMesesPeriodo();
   const mesFim = meses[meses.length-1];
   const soma = fn => meses.reduce((s,m)=>s+(fn(m)||0), 0);
   const metaDe = (m, campo) => ((METAS_DATA[pais] && METAS_DATA[pais][m]) || {})[campo] || 0;
   const d  = _somaCalc(METAS_REALIZADO_CALC, pais, meses);
+  const realUSComp = _somaCalc(METAS_REALIZADO_CALC_COMP, pais, meses).valorUS;
   const realRS = soma(m=>_realizadoEfetivo(pais, m)), realRSComp = soma(m=>_realizadoEfetivoComp(pais, m));
   const realQtd = soma(m=>_realizadoQtdEfetivo(pais, m)), realQtdComp = soma(m=>_realizadoQtdEfetivoComp(pais, m));
-  let acumRS=0, acumRSComp=0, acumQtd=0, acumQtdComp=0, acumMetaRS=0, acumMetaQtd=0;
+  let acumRS=0, acumRSComp=0, acumQtd=0, acumQtdComp=0;
   for(let m=1;m<=mesFim;m++){
     acumRS += _realizadoEfetivo(pais, m);
     acumRSComp += _realizadoEfetivoComp(pais, m);
     acumQtd += _realizadoQtdEfetivo(pais, m);
     acumQtdComp += _realizadoQtdEfetivoComp(pais, m);
-    const mm = (METAS_DATA[pais] && METAS_DATA[pais][m]) || {};
-    acumMetaRS += mm.valor||0; acumMetaQtd += mm.qtd||0;
   }
   const metaRS = soma(m=>metaDe(m,'valor')), metaQtd = soma(m=>metaDe(m,'qtd'));
   return {
-    pais, metaRS, metaQtd, realRS, realQtd, realUS:d.valorUS, realRSComp, realQtdComp,
+    pais, metaRS, metaQtd, realRS, realQtd, realUS:d.valorUS, realRSComp, realQtdComp, realUSComp,
+    deficitRS: realRS-metaRS, deficitQtd: realQtd-metaQtd,
+    // null = sem NF no ano, não há cotação para converter
+    deficitUS: _cotacaoMetas(mesFim) ? soma(m=>_rsParaUS(_realizadoEfetivo(pais,m)-metaDe(m,'valor'), m)) : null,
     atingRS: metaRS ? realRS/metaRS*100 : null, atingQtd: metaQtd ? realQtd/metaQtd*100 : null,
-    varRS: _varPct(realRS, realRSComp), varQtd: _varPct(realQtd, realQtdComp),
-    acumRS, acumRSComp, acumQtd, acumQtdComp, acumMetaRS, acumMetaQtd,
-    atingAcumRS: acumMetaRS ? acumRS/acumMetaRS*100 : null, atingAcumQtd: acumMetaQtd ? acumQtd/acumMetaQtd*100 : null,
+    varRS: _varPct(realRS, realRSComp), varQtd: _varPct(realQtd, realQtdComp), varUS: _varPct(d.valorUS, realUSComp),
+    acumRS, acumRSComp, acumQtd, acumQtdComp,
     varAcumRS: _varPct(acumRS, acumRSComp), varAcumQtd: _varPct(acumQtd, acumQtdComp),
     // Preço médio sem Pontas/Classe B + preço médio só das Pontas/Classe B
     qtdNormal: _dadoNormal(d).sqmt, precoUS: _preco(_dadoNormal(d)).us, precoRS: _preco(_dadoNormal(d)).rs,
@@ -413,7 +387,7 @@ function renderMetasInputs(){
   const mes = METAS_MES||1;
   _metasAtualizarLabels();
   const wrap = document.getElementById('metasInputsWrap');
-  // "Todos os Meses": não há lançamento (o card fica oculto); metas são lançadas mês a mês
+  // Meta Anual: não há lançamento (o card fica oculto); metas são lançadas mês a mês
   if(_metasTodos()){ wrap.innerHTML = ''; return; }
   const corPct = p => p===null ? 'var(--text3)' : (p>=100 ? 'var(--success)' : 'var(--warn)');
   function linha(pais, isGlobal){
@@ -537,14 +511,16 @@ function renderMetasResultado(){
   const fmt = n => isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const fmtRS = n => 'R$ '+fmt(n);
   const fmtPctOuTraco = p => p===null ? '—' : fmt(p)+'%';
-  const fmtSinal = n => (n>=0?'+':'−')+fmt(Math.abs(n));
   _metasAtualizarLabels();
   const rotComp = _metasLabelMesAnoCurto(mes, comp);
 
-  // ── KPIs do mês (Global) ──
+  // ── KPIs do mês ou do ano (Global) ──
+  // Quanto o realizado ficou acima/abaixo da meta
+  const difMeta = (dif, meta) => meta ? fmt(Math.abs(dif/meta*100))+'% '+(dif>=0?'acima':'abaixo')+' da meta' : 'sem meta cadastrada';
+  const corDif = dif => dif>=0 ? 'var(--success)' : 'var(--danger)';
   const g = _metasDadosPais('GLOBAL');
   const corAting = p => p===null ? 'var(--text3)' : (p>=100 ? 'var(--success)' : 'var(--warn)');
-  document.getElementById('metasKpisMes').innerHTML = `
+  document.getElementById(METAS_ABA==='anual' ? 'metasKpisAno' : 'metasKpisMes').innerHTML = `
     <div class="kpi-card" style="--kpi-color:var(--accent2)">
       <div class="kpi-label">Realizado R$ · ${_metasLabelMesAno(mes,ano)}</div>
       <div class="kpi-value" style="font-size:22px;">${fmtRS(g.realRS)}</div>
@@ -561,30 +537,26 @@ function renderMetasResultado(){
       <div class="kpi-label">Realizado US$</div>
       <div class="kpi-value" style="font-size:22px;">US$ ${fmt(g.realUS)}</div>
       <div class="kpi-sub">valor faturado no ${mes===0?(_metasAnoInteiro()?'ano':'período'):'mês'}</div>
+      <div style="margin-top:8px;">${_badgeVar(g.realUS, g.realUSComp, rotComp)}</div>
     </div>
-    <div class="kpi-card" style="--kpi-color:${(g.realRS-g.metaRS)>=0?'var(--success)':'var(--danger)'}">
-      <div class="kpi-label">Déficit/Superávit</div>
-      <div class="kpi-value" style="font-size:20px;">${fmtRS(g.realRS-g.metaRS)}</div>
-      <div class="kpi-sub">m²: ${fmtSinal(g.realQtd-g.metaQtd)}</div>
+    <div class="kpi-card" style="--kpi-color:${corDif(g.deficitRS)}">
+      <div class="kpi-label">Déficit/Superávit R$ e US$</div>
+      <div class="kpi-value" style="font-size:20px;color:${corDif(g.deficitRS)};">${fmtRS(g.deficitRS)}</div>
+      <div class="kpi-value" style="font-size:16px;margin-top:4px;color:${corDif(g.deficitRS)};" title="Meta em R$ convertida pela cotação média das NFs de cada mês">${g.deficitUS===null?'US$ —':'US$ '+fmt(g.deficitUS)}</div>
+      <div class="kpi-sub">${difMeta(g.deficitRS, g.metaRS)}</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:${corDif(g.deficitQtd)}">
+      <div class="kpi-label">Déficit/Superávit m²</div>
+      <div class="kpi-value" style="font-size:20px;color:${corDif(g.deficitQtd)};">${fmt(g.deficitQtd)} m²</div>
+      <div class="kpi-sub">${difMeta(g.deficitQtd, g.metaQtd)}</div>
     </div>`;
 
-  // ── Acumulado do ano x mesmo período do ano de comparação ──
-  const rotAcumComp = _metasLabelAcum(mes, comp);
-  document.getElementById('metasKpisAcum').innerHTML = `
-    <div class="kpi-card" style="--kpi-color:var(--accent2)">
-      <div class="kpi-label">Realizado R$ acumulado · ${_metasLabelAcum(mes,ano)}</div>
-      <div class="kpi-value" style="font-size:22px;">${fmtRS(g.acumRS)}</div>
-      <div class="kpi-sub">${rotAcumComp}: ${fmtRS(g.acumRSComp)}</div>
-      <div class="kpi-sub">Meta acumulada ${g.acumMetaRS?fmtRS(g.acumMetaRS):'—'} · <strong style="color:${corAting(g.atingAcumRS)};">${fmtPctOuTraco(g.atingAcumRS)}</strong></div>
-      <div style="margin-top:8px;">${_badgeVar(g.acumRS, g.acumRSComp, String(comp))}</div>
-    </div>
-    <div class="kpi-card" style="--kpi-color:var(--accent)">
-      <div class="kpi-label">Realizado m² acumulado · ${_metasLabelAcum(mes,ano)}</div>
-      <div class="kpi-value" style="font-size:22px;">${fmt(g.acumQtd)} m²</div>
-      <div class="kpi-sub">${rotAcumComp}: ${fmt(g.acumQtdComp)} m²</div>
-      <div class="kpi-sub">Meta acumulada ${g.acumMetaQtd?fmt(g.acumMetaQtd)+' m²':'—'} · <strong style="color:${corAting(g.atingAcumQtd)};">${fmtPctOuTraco(g.atingAcumQtd)}</strong></div>
-      <div style="margin-top:8px;">${_badgeVar(g.acumQtd, g.acumQtdComp, String(comp))}</div>
-    </div>`;
+  if(METAS_ABA==='anual'){
+    renderMetasChartGlobal(); renderMetasChartQtd(); renderMetasChartPreco();
+    renderMetasTabelaAno(); renderMetasTabelaAnoQtd(); renderMetasTabelaAnoPreco();
+    renderMetasMesAMes();
+    return;
+  }
 
   // ── Comparativo por país (mês e acumulado, m² e R$) ──
   const linhasComp = [g].concat(METAS_PAISES.map(p=>_metasDadosPais(p)));
@@ -600,22 +572,14 @@ function renderMetasResultado(){
       <td style="text-align:right;font-size:12px;${bold}">${celVal(r.realRS)}</td>
       <td style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.realRSComp)}</td>
       <td style="text-align:right;">${_badgeVar(r.realRS, r.realRSComp)}</td>
-      <td class="metas-so-mes" style="text-align:right;font-size:12px;${bold}">${celVal(r.acumQtd)}</td>
-      <td class="metas-so-mes" style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumQtdComp)}</td>
-      <td class="metas-so-mes" style="text-align:right;">${_badgeVar(r.acumQtd, r.acumQtdComp)}</td>
-      <td class="metas-so-mes" style="text-align:right;font-size:12px;${bold}">${celVal(r.acumRS)}</td>
-      <td class="metas-so-mes" style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumRSComp)}</td>
-      <td class="metas-so-mes" style="text-align:right;">${_badgeVar(r.acumRS, r.acumRSComp)}</td>
+      <td style="text-align:right;font-size:12px;${bold}">${celVal(r.acumQtd)}</td>
+      <td style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumQtdComp)}</td>
+      <td style="text-align:right;">${_badgeVar(r.acumQtd, r.acumQtdComp)}</td>
+      <td style="text-align:right;font-size:12px;${bold}">${celVal(r.acumRS)}</td>
+      <td style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumRSComp)}</td>
+      <td style="text-align:right;">${_badgeVar(r.acumRS, r.acumRSComp)}</td>
     </tr>`;
   }).join('');
-
-  // Comparativo mês a mês (só em "Todos os Meses")
-  renderMetasMesAMes();
-
-  // Gráficos de linhas: Meta x Realizado, Quantidade (m²) e Preço Médio, Global + por país
-  renderMetasChartGlobal();
-  renderMetasChartQtd();
-  renderMetasChartPreco();
 
   // Barras meta x realizado por país (mês selecionado)
   const coresBarras = _metasCoresPaises();
@@ -637,23 +601,18 @@ function renderMetasResultado(){
 
   // Preço médio por país (informativo, calculado a partir das NFs — sem meta)
   renderMetasPrecoMedio();
-
-  // Tabelas anuais
-  renderMetasTabelaAno();
-  renderMetasTabelaAnoQtd();
-  renderMetasTabelaAnoPreco();
 }
 
 // Tabela anual Financeiro (R$) — Meta x Realizado, Global + por país
 function renderMetasTabelaAno(){
   const fmt = n => isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesPeriodo().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
   let tbody = '<tbody>';
   linhas.forEach(l=>{
     let totMeta=0, totReal=0, totRealUS=0;
     const cellsMeta = [];
-    for(const m of _metasMesesExibir()){
+    for(const m of _metasMesesPeriodo()){
       const meta = (METAS_DATA[l.key] && METAS_DATA[l.key][m]) ? METAS_DATA[l.key][m].valor : 0;
       const real = _realizadoEfetivo(l.key, m);
       const realUS = _calcDado(METAS_REALIZADO_CALC, l.key, m).valorUS;
@@ -669,7 +628,7 @@ function renderMetasTabelaAno(){
   document.getElementById('metasTabelaAno').innerHTML = thead+tbody;
 }
 
-// 07/12/2026: "Todos os Meses" — cada mês do ano x o mesmo mês do ano de comparação,
+// Meta Anual: cada mês do período x o mesmo mês do ano de comparação,
 // Global + cada país, com linha de total. Mesmos dados vão para o PDF/XLSX.
 function _metasMesAMesDados(){
   return ['GLOBAL'].concat(METAS_PAISES).map(pais=>{
@@ -687,8 +646,6 @@ function _metasMesAMesDados(){
 }
 function renderMetasMesAMes(){
   const body = document.getElementById('metasMesAMesBody');
-  if(!body) return;
-  if(!_metasTodos()){ body.innerHTML = ''; return; }
   const fmt = n => Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const cel = v => v ? fmt(v) : '—';
   const linha = (rot, x, ehTotal) => {
@@ -711,7 +668,6 @@ function renderMetasMesAMes(){
 }
 
 // Preço médio por país (US$ e R$) = valor faturado / qtd faturada (m²), só informativo — sem meta.
-// Período aplicado: um mês, ou o ano inteiro em "Todos os Meses".
 function renderMetasPrecoMedio(){
   const meses = _metasMesesPeriodo();
   const fmt = n => isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -779,14 +735,34 @@ function toggleModoChart(el){
   else if(id==='metasChartQtdWrap') renderMetasChartQtd();
   else if(id==='metasChartPrecoWrap') renderMetasChartPreco();
 }
+// 21/12/2026: moeda de cada gráfico financeiro — 'rs' ou 'us' (salvo no navegador)
+const METAS_CHART_MOEDA_KEY = 'adexport_metas_chart_moeda_v1';
+let METAS_CHART_MOEDA = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_CHART_MOEDA_KEY))||{}; }catch(e){ return {}; } })();
+function _chartMoeda(id){ return METAS_CHART_MOEDA[id]==='us' ? 'us' : 'rs'; }
+function _chartMoedaTxt(id){ return _chartMoeda(id)==='us' ? 'US$' : 'R$'; }
+function toggleMoedaChart(el){
+  const id = el.dataset.chartMoeda;
+  METAS_CHART_MOEDA[id] = el.value;
+  try{ localStorage.setItem(METAS_CHART_MOEDA_KEY, JSON.stringify(METAS_CHART_MOEDA)); }catch(e){}
+  _metasAtualizarLabels();
+  if(id==='metasChartWrap') renderMetasChartGlobal();
+  else if(id==='metasChartPrecoWrap') renderMetasChartPreco();
+}
+// As séries são montadas com values = R$ e values2 = US$. Em US$ os dois trocam de lugar:
+// a linha passa a ser US$ e o R$ continua no tooltip.
+function _renderChartMoeda(containerId, series, opts){
+  const us = _chartMoeda(containerId)==='us';
+  if(us) series.forEach(s=>{ const rs = s.values; s.values = s.values2; s.values2 = rs; });
+  _renderChartModo(containerId, series, Object.assign({prefix: us?'US$ ':'R$ ', prefix2: us?'R$ ':'US$ '}, opts));
+}
 // Desenha o gráfico no modo escolhido. No modo 'separado', as séries são agrupadas pelo campo
 // "grupo" (GLOBAL ou nome do país) e cada grupo vira um gráfico próprio, com a sua meta e o
 // ano de comparação (quando "Mostrar" estiver marcado). País sem nenhum valor no ano é omitido.
 function _renderChartModo(containerId, series, opts){
   const wrap = document.getElementById(containerId);
   if(!wrap) return;
-  // 07/12/2026: meses exibidos (ano completo ou só o período), conforme o seletor "Evolução e anual"
-  opts = Object.assign({meses:_metasMesesExibir()}, opts);
+  // Só os meses do período aplicado
+  opts = Object.assign({meses:_metasMesesPeriodo()}, opts);
   if(_chartModo(containerId)!=='separado'){
     wrap._multi = null;
     // Todos juntos: as metas por país têm a mesma cor; começam ocultas (só a Meta Global aparece).
@@ -880,7 +856,7 @@ function renderLinhasMultiSerie(containerId, series, opts){
   const N = meses.length;
   const allVals = series.reduce((a,s)=>a.concat(meses.map(m=>s.values[m-1]||0)),[]);
   const maxV = Math.max(...allVals, 1);
-  const fmtSh = n => n>=1000000 ? (n/1000000).toFixed(1)+'M' : n>=1000 ? (n/1000).toFixed(0)+'k' : n.toFixed(0);
+  const fmtSh = n => n>=1000000 ? (n/1000000).toFixed(1)+'M' : n>=1000 ? (n/1000).toFixed(0)+'k' : n.toFixed(maxV<20?1:0);   // preço médio em US$ é baixo: 1 casa decimal
   const yLines = [0,.25,.5,.75,1].map(f=>({y:PT+cH-f*cH, val:maxV*f}));
   const xStep = N>1 ? cW/(N-1) : 0;
   const ptX = i => N>1 ? PL + i*xStep : PL + cW/2;   // i = posição no eixo (0..N-1)
@@ -951,20 +927,22 @@ function _serie12(fn){ const v=[]; for(let m=1;m<=12;m++) v.push(fn(m)||0); retu
 
 // Meta x Realizado (Global + por país), nos 12 meses do ano selecionado
 function renderMetasChartGlobal(){
+  const metaRS = pais => _serie12(m=>(METAS_DATA[pais]&&METAS_DATA[pais][m])?METAS_DATA[pais][m].valor:0);
+  const metaUS = pais => metaRS(pais).map((v,i)=>_rsParaUS(v,i+1));
   const cores = _metasCoresPaises();
   const comp = _compAtivo('metasChartWrap') ? METAS_ANO_COMP : null;
   const series = [];
-  series.push({grupo:'GLOBAL', label:'Meta Global', values:_serie12(m=>(METAS_DATA['GLOBAL']&&METAS_DATA['GLOBAL'][m])?METAS_DATA['GLOBAL'][m].valor:0), color:'var(--text3)', dash:true, width:2});
+  series.push({grupo:'GLOBAL', label:'Meta Global', values:metaRS('GLOBAL'), values2:metaUS('GLOBAL'), color:'var(--text3)', dash:true, width:2});
   series.push({grupo:'GLOBAL', label:'Global', values:_serie12(m=>_realizadoEfetivo('GLOBAL',m)), values2:_serie12(m=>_calcDado(METAS_REALIZADO_CALC,'GLOBAL',m).valorUS), color:'var(--accent2)', width:3});
   if(comp) series.push({grupo:'GLOBAL', label:'Global '+comp, values:_serie12(m=>_realizadoEfetivoComp('GLOBAL',m)), values2:_serie12(m=>_calcDado(METAS_REALIZADO_CALC_COMP,'GLOBAL',m).valorUS), color:'var(--accent2)', width:2, dot:true});
   METAS_PAISES.forEach((pais,idx)=>{
     const cor = cores[idx%cores.length];
-    series.push({grupo:pais, label:'Meta '+pais, values:_serie12(m=>(METAS_DATA[pais]&&METAS_DATA[pais][m])?METAS_DATA[pais][m].valor:0), color:cor, dash:true, width:1.5});
+    series.push({grupo:pais, label:'Meta '+pais, values:metaRS(pais), values2:metaUS(pais), color:cor, dash:true, width:1.5});
     series.push({grupo:pais, label:pais, values:_serie12(m=>_realizadoEfetivo(pais,m)), values2:_serie12(m=>_calcDado(METAS_REALIZADO_CALC,pais,m).valorUS), color:cor, width:2});
     if(comp) series.push({grupo:pais, label:pais+' '+comp, values:_serie12(m=>_realizadoEfetivoComp(pais,m)), values2:_serie12(m=>_calcDado(METAS_REALIZADO_CALC_COMP,pais,m).valorUS), color:cor, width:1.75, dot:true});
   });
   _aplicarLimiteAnoAtual(series, _serie12(m=>_realizadoEfetivo('GLOBAL',m)));
-  _renderChartModo('metasChartWrap', series, {height:240, prefix:'R$ ', prefix2:'US$ '});
+  _renderChartMoeda('metasChartWrap', series, {height:240});
 }
 
 // Quantidade (m²) mensal — Meta Global (tracejada) + Realizado Global (destaque) + Realizado por país
@@ -988,7 +966,7 @@ function renderMetasChartQtd(){
   _renderChartModo('metasChartQtdWrap', series, {height:240, suffix:' m²'});
 }
 
-// Preço Médio (R$/m²) mensal — Global (destaque) + por país. Sem meta (não há preço-alvo cadastrado).
+// Preço Médio (R$/m² ou US$/m²) mensal — Global (destaque) + por país. Sem meta (não há preço-alvo cadastrado).
 function renderMetasChartPreco(){
   const cores = _metasCoresPaises();
   const comp = _compAtivo('metasChartPrecoWrap') ? METAS_ANO_COMP : null;
@@ -1021,19 +999,19 @@ function renderMetasChartPreco(){
     series.push({grupo:pais, label:lbl, values:precoPontaRS(METAS_REALIZADO_CALC,pais), values2:precoPontaUS(METAS_REALIZADO_CALC,pais), color:cor, width:1.75, dash:true, gaps:true});
   });
   series.forEach(s=>{ s.gaps = true; });   // mês sem venda não tem preço: a linha é interrompida
-  _renderChartModo('metasChartPrecoWrap', series, {height:240, prefix:'R$ ', suffix:'/m²', prefix2:'US$ ', suffix2:'/m²'});
+  _renderChartMoeda('metasChartPrecoWrap', series, {height:240, suffix:'/m²', suffix2:'/m²'});
 }
 
 // Tabela anual de Quantidade (m²) — Meta x Realizado, Global + por país
 function renderMetasTabelaAnoQtd(){
   const fmt = n => (!n && n!==0) || isNaN(n) ? '—' : Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesPeriodo().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
   let tbody = '<tbody>';
   linhas.forEach(l=>{
     let totMeta=0, totReal=0;
     const cells = [];
-    for(const m of _metasMesesExibir()){
+    for(const m of _metasMesesPeriodo()){
       const meta = (METAS_DATA[l.key] && METAS_DATA[l.key][m]) ? METAS_DATA[l.key][m].qtd : 0;
       const real = _realizadoQtdEfetivo(l.key, m);
       totMeta+=meta; totReal+=real;
@@ -1052,7 +1030,7 @@ function renderMetasTabelaAnoQtd(){
 function renderMetasTabelaAnoPreco(){
   const fmt = n => (!n && n!==0) || isNaN(n) ? '—' : Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
-  let thead = '<thead><tr><th>País</th>' + _metasMesesExibir().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">'+(_metasExibeAnoCompleto()?'Média Ano':'Média')+'</th></tr></thead>';
+  let thead = '<thead><tr><th>País</th>' + _metasMesesPeriodo().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">'+(_metasAnoInteiro()?'Média Ano':'Média')+'</th></tr></thead>';
   let tbody = '<tbody>';
   // Linha principal = sem Pontas/Classe B; sub-linha 📌 Pontas/Classe B abaixo do país que teve.
   function linhaAno(nome, extrair, ehPonta){
@@ -1060,7 +1038,7 @@ function renderMetasTabelaAnoPreco(){
     const corRS = ehPonta ? 'var(--warn)' : 'var(--accent2)';
     const corUS = ehPonta ? 'var(--text3)' : 'var(--accent)';
     const cells = [];
-    for(const m of _metasMesesExibir()){
+    for(const m of _metasMesesPeriodo()){
       const d = extrair(m);
       const p = _preco(d);
       totValorRS += d.valorRS; totValorUS += d.valorUS; totSqmt += d.sqmt;
@@ -1112,22 +1090,19 @@ function _montarExportMetas(incluirGraficos){
   const g = linhas[0];
   const dados = {
     ano, mes, anoComp: comp,
-    todos: mes===0,   // vários meses ("Todos os Meses" ou período de/até)
+    todos: mes===0,   // Meta Anual (ano inteiro ou período de/até)
     mesIni: METAS_MES_INI, mesFim: METAS_MES_FIM,
     periodoTexto: mes===0 ? _metasPeriodoBadge(ano, comp) : '',
-    periodoArq: mes===0 ? (_metasAnoInteiro() ? 'TodosMeses' : MESES_ABREV[METAS_MES_INI]+'-'+MESES_ABREV[METAS_MES_FIM]) : '',
+    periodoArq: mes===0 && !_metasAnoInteiro() ? MESES_ABREV[METAS_MES_INI]+'-'+MESES_ABREV[METAS_MES_FIM] : '',
     anoInteiro: mes===0 && _metasAnoInteiro(),
-    mesAMes: mes===0 ? _metasMesAMesDados().map(p=>Object.assign({}, p, {pais:nome(p.pais)})) : [],
+    mesAMes: mes===0 ? _metasMesAMesDados() : [],
     mesLabel: _metasLabelMesAno(mes,ano), mesCompLabel: _metasLabelMesAno(mes,comp),
     acumLabel: _metasLabelAcum(mes,ano), acumCompLabel: _metasLabelAcum(mes,comp),
     kpis: {
       realRS:g.realRS, metaRS:g.metaRS, atingRS:g.atingRS, realRSComp:g.realRSComp, varRS:g.varRS,
       realQtd:g.realQtd, metaQtd:g.metaQtd, atingQtd:g.atingQtd, realQtdComp:g.realQtdComp, varQtd:g.varQtd,
-      realUS:g.realUS, deficitRS:g.realRS-g.metaRS, deficitQtd:g.realQtd-g.metaQtd,
-    },
-    acumulado: {
-      rs:g.acumRS, rsComp:g.acumRSComp, varRS:g.varAcumRS, metaRS:g.acumMetaRS, atingRS:g.atingAcumRS,
-      qtd:g.acumQtd, qtdComp:g.acumQtdComp, varQtd:g.varAcumQtd, metaQtd:g.acumMetaQtd, atingQtd:g.atingAcumQtd,
+      realUS:g.realUS, realUSComp:g.realUSComp, varUS:g.varUS,
+      deficitRS:g.deficitRS, deficitUS:g.deficitUS, deficitQtd:g.deficitQtd,
     },
     metaRealizado: linhas.map(r=>({pais:nome(r.pais), metaQtd:r.metaQtd, realQtd:r.realQtd, atingQtd:r.atingQtd, metaRS:r.metaRS, realRS:r.realRS, atingRS:r.atingRS, realUS:r.realUS})),
     comparativo: linhas.map(r=>({pais:nome(r.pais),
@@ -1144,7 +1119,7 @@ function _montarExportMetas(incluirGraficos){
     anualRS: paises.map(p=>{
       let tm=0,tr=0,tu=0;
       const meses = [];
-      for(const m of _metasMesesExibir()){
+      for(const m of _metasMesesPeriodo()){
         const meta=(METAS_DATA[p]&&METAS_DATA[p][m])?METAS_DATA[p][m].valor:0, real=_realizadoEfetivo(p,m), us=_calcDado(METAS_REALIZADO_CALC,p,m).valorUS;
         tm+=meta; tr+=real; tu+=us; meses.push({meta, real, us});
       }
@@ -1153,7 +1128,7 @@ function _montarExportMetas(incluirGraficos){
     anualQtd: paises.map(p=>{
       let tm=0,tr=0;
       const meses = [];
-      for(const m of _metasMesesExibir()){
+      for(const m of _metasMesesPeriodo()){
         const meta=(METAS_DATA[p]&&METAS_DATA[p][m])?METAS_DATA[p][m].qtd:0, real=_realizadoQtdEfetivo(p,m);
         tm+=meta; tr+=real; meses.push({meta, real});
       }
@@ -1163,7 +1138,7 @@ function _montarExportMetas(incluirGraficos){
       const linhaAno = (label, extrair) => {
         let trs=0,tus=0,tq=0;
         const meses = [];
-        for(const m of _metasMesesExibir()){
+        for(const m of _metasMesesPeriodo()){
           const d=extrair(m);
           trs+=d.valorRS; tus+=d.valorUS; tq+=d.sqmt;
           meses.push({rs: d.sqmt?d.valorRS/d.sqmt:0, us: d.sqmt?d.valorUS/d.sqmt:0});
@@ -1175,9 +1150,9 @@ function _montarExportMetas(incluirGraficos){
       return arr;
     },[]),
   };
-  // 07/12/2026: meses exibidos na evolução e no acompanhamento anual; texto "2026" ou "Jan a Ago/2026"
-  dados.mesesAnual = _metasMesesExibir();
-  dados.anualTexto = _metasAnualTexto(ano);
+  // Meses exibidos na evolução e no acompanhamento anual; texto "2026" ou "Mar a Jun/2026"
+  dados.mesesAnual = _metasMesesPeriodo();
+  dados.anualTexto = _metasPeriodoTxt(ano, false);
   dados.secoesVisiveis = _metasSecoesVisiveis();
   if(incluirGraficos){
     // 04/11/2026: só os gráficos marcados no seletor; no modo "um por país" vai um gráfico por país
@@ -1193,8 +1168,8 @@ function _montarExportMetas(incluirGraficos){
       return g;
     };
     dados.graficos = [
-      graf('metasChartWrap', 'metasSecGrafRS', 'Evolução Mensal · Meta x Realizado (R$) · '+dados.anualTexto),
-      graf('metasChartPrecoWrap', 'metasSecGrafPreco', 'Evolução Mensal · Preço Médio (R$/m²) · '+dados.anualTexto),
+      graf('metasChartWrap', 'metasSecGrafRS', 'Evolução Mensal · Meta x Realizado ('+_chartMoedaTxt('metasChartWrap')+') · '+dados.anualTexto),
+      graf('metasChartPrecoWrap', 'metasSecGrafPreco', 'Evolução Mensal · Preço Médio ('+_chartMoedaTxt('metasChartPrecoWrap')+'/m²) · '+dados.anualTexto),
       graf('metasChartQtdWrap', 'metasSecGrafQtd', 'Evolução Mensal · Quantidade (m²) · '+dados.anualTexto),
     ].filter(Boolean);
   }
@@ -1202,7 +1177,7 @@ function _montarExportMetas(incluirGraficos){
 }
 
 function _metasPodeExportar(){
-  if(!METAS_ANO){ showToast('Abra a aba Metas e clique em Aplicar antes de exportar','error'); return false; }
+  if(!METAS_CARREGADO){ showToast('Aguarde os dados carregarem antes de exportar','error'); return false; }
   if(_metasPendente()){ showToast('A seleção foi alterada. Clique em Aplicar antes de exportar','warn'); return false; }
   return true;
 }

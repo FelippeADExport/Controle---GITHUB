@@ -1,15 +1,15 @@
 // ============================================================
-// ABA RELATÓRIOS: troca de sub-aba (Controle / Metas) e o
+// ABA RELATÓRIOS: troca de sub-aba (Controle / Meta Mensal / Meta Anual) e o
 // Relatório de Controle: faturamento, comissões, pagamentos e
 // faturas vencidas (a partir das NFs), com exportação PDF/XLSX
 // ============================================================
 
 function switchRelTab(tab){
-  const abas = {controle:['subRelControleBtn','subRelControle'], metas:['subRelMetasBtn','subRelMetas']};
-  Object.keys(abas).forEach(t=>{
-    document.getElementById(abas[t][0]).classList.toggle('active', t===tab);
-    document.getElementById(abas[t][1]).style.display = t===tab ? 'block' : 'none';
-  });
+  // Meta Mensal e Meta Anual usam a mesma tela (#subRelMetas); initMetas ajusta o que cada uma mostra
+  const abas = {controle:['subRelControleBtn','subRelControle'], metaMensal:['subRelMetaMensalBtn','subRelMetas'], metaAnual:['subRelMetaAnualBtn','subRelMetas']};
+  const metasJaAberta = document.getElementById('subRelMetas').style.display==='block';
+  Object.keys(abas).forEach(t=>document.getElementById(abas[t][0]).classList.toggle('active', t===tab));
+  ['subRelControle','subRelMetas'].forEach(id=>document.getElementById(id).style.display = id===abas[tab][1] ? 'block' : 'none');
 
   if(tab==='controle'){
     if(!document.getElementById('relCtrlDataIni').value){
@@ -20,9 +20,9 @@ function switchRelTab(tab){
     if(!CONTROLE||!CONTROLE.length)loadControle();
     _initRelCtrlSecoes();
   }
-  if(tab==='metas'){
+  if(tab==='metaMensal'||tab==='metaAnual'){
     if(!CONTROLE||!CONTROLE.length)loadControle();
-    initMetas();
+    initMetas(tab==='metaAnual'?'anual':'mensal', metasJaAberta);
   }
 }
 
