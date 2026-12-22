@@ -67,6 +67,10 @@ function initMetas(aba, jaAberta){
   else _metasPopularAnosComp(parseInt(elAno.value)||METAS_ANO);
   // Outro mês do mesmo ano só existe na Meta Mensal: a Anual volta a comparar com o ano anterior
   if(aba==='anual' && _metasMesmoAno()){ METAS_ANO_COMP = METAS_ANO-1; jaAberta = false; }
+  // Seletores de comparação voltam para o que está aplicado nesta aba
+  const semComp = _metasSemComp();
+  document.getElementById('metasMesComp').value = semComp ? -1 : METAS_MES_COMP;
+  document.getElementById('metasAnoComp').value = semComp && aba==='anual' ? 0 : METAS_ANO_COMP;
   METAS_MES = _metasSelecao().mes;
   _metasAtualizarPendente();
   if(jaAberta && METAS_CARREGADO){ renderMetasInputs(); renderMetasResultado(); }
@@ -77,6 +81,7 @@ function initMetas(aba, jaAberta){
 // O próprio ano só entra na Meta Mensal (para comparar com outro mês do mesmo ano)
 function _metasPopularAnosComp(anoSel, valorDesejado){
   const sel = document.getElementById('metasAnoComp'); if(!sel) return;
+  const naoComparar = METAS_ABA==='anual' && sel.value==='0';
   const atual = valorDesejado!==undefined ? valorDesejado : parseInt(sel.value);
   const anos = new Set((METAS_ANOS_DISPONIVEIS||[]).map(Number));
   if(anoSel) anos.add(anoSel-1);
@@ -84,8 +89,9 @@ function _metasPopularAnosComp(anoSel, valorDesejado){
   if(METAS_ANO_COMP) anos.add(METAS_ANO_COMP);
   if(METAS_ABA==='anual') anos.delete(anoSel); else if(anoSel) anos.add(anoSel);
   const lista = Array.from(anos).filter(a=>a>1999&&a<2101).sort((a,b)=>b-a);
-  sel.innerHTML = lista.map(a=>`<option value="${a}">${a}</option>`).join('');
-  if(atual && lista.includes(atual)) sel.value = atual;
+  sel.innerHTML = (METAS_ABA==='anual' ? '<option value="0">Não comparar</option>' : '') + lista.map(a=>`<option value="${a}">${a}</option>`).join('');
+  if(naoComparar) sel.value = 0;
+  else if(atual && lista.includes(atual)) sel.value = atual;
   else if(anoSel && lista.includes(anoSel-1)) sel.value = anoSel-1;
 }
 
@@ -98,16 +104,19 @@ function onMetasAnoInput(){
 // Meta Anual: mes 0 = vários meses (ini..fim). Meta Mensal: o mês escolhido
 function _metasSelecao(){
   const num = id => parseInt(document.getElementById(id).value)||0;
+  // "Não comparar": no Mês comparado (Mensal) ou no Ano comparado (Anual). Mantém o último período comparado
+  const semComp = METAS_ABA==='anual' ? document.getElementById('metasAnoComp').value==='0' : num('metasMesComp')===-1;
   return {
+    semComp,
     ano: num('metasAno'),
     mes: METAS_ABA==='anual' ? 0 : (num('metasMes')||1),
     ini: num('metasMesIni')||1, fim: num('metasMesFim')||12,
-    comp: num('metasAnoComp'), mesComp: num('metasMesComp'),
+    comp: semComp ? METAS_ANO_COMP : num('metasAnoComp'), mesComp: semComp ? METAS_MES_COMP : num('metasMesComp'),
   };
 }
 function _metasPendente(){
   const s = _metasSelecao();
-  return s.ano!==METAS_ANO || s.mes!==METAS_MES || s.comp!==METAS_ANO_COMP
+  return s.semComp!==_metasSemComp() || s.ano!==METAS_ANO || s.mes!==METAS_MES || s.comp!==METAS_ANO_COMP
     || (s.mes!==0 && s.mesComp!==METAS_MES_COMP)
     || (s.mes===0 && (s.ini!==METAS_MES_INI || s.fim!==METAS_MES_FIM));
 }
@@ -115,6 +124,7 @@ function _metasAtualizarPendente(){
   const msg = document.getElementById('metasPendenteMsg');
   const btn = document.getElementById('btnAplicarMetas');
   const pend = METAS_ANO!==null && _metasPendente();
+  document.getElementById('metasGrupoAnoComp').style.display = METAS_ABA==='mensal' && _metasSelecao().semComp ? 'none' : '';
   if(msg) msg.textContent = pend ? 'Seleção alterada. Clique em Aplicar para atualizar a tela.' : '';
   if(btn) btn.style.boxShadow = pend ? '0 0 0 2px var(--warn)' : '';
 }
@@ -122,17 +132,17 @@ function _metasAtualizarPendente(){
 function aplicarMetasPeriodo(){
   const s = _metasSelecao();
   if(!s.ano || s.ano<2000 || s.ano>2100){ showToast('Ano inválido','error'); return; }
-  if(!s.comp) s.comp = s.ano-1;
+  if(!s.comp || (s.semComp && s.ano!==METAS_ANO)) s.comp = s.ano-1;
   if(s.comp===s.ano && (s.mes===0 || !s.mesComp || s.mesComp===s.mes)){
-    if(!_metasSemComp()){ showToast('Escolha um mês ou ano de comparação diferente do selecionado','warn'); return; }
-    // Comparação oculta: ajusta sozinho, pois os seletores não estão na tela
-    s.comp = s.ano-1; document.getElementById('metasAnoComp').value = s.comp;
+    if(!s.semComp){ showToast('Escolha um mês ou ano de comparação diferente do selecionado','warn'); return; }
+    s.comp = s.ano-1;
   }
   if(s.mes===0 && s.ini>s.fim){ showToast('O mês "De" deve ser anterior ou igual ao mês "Até"','warn'); return; }
   const recarregar = s.ano!==METAS_ANO || s.comp!==METAS_ANO_COMP;
   METAS_ANO = s.ano; METAS_MES = s.mes; METAS_ANO_COMP = s.comp;
   if(s.mes!==0) METAS_MES_COMP = s.mesComp;
   if(s.mes===0){ METAS_MES_INI = s.ini; METAS_MES_FIM = s.fim; }
+  _metasSecoesState[_metasCompKey()] = !s.semComp; _salvarMetasSecoesStorage();
   _metasAtualizarPendente();
   if(recarregar) carregarMetasEDados();
   else { renderMetasInputs(); renderMetasResultado(); }
@@ -313,12 +323,10 @@ function _metasAtualizarLabels(){
 // 04/11/2026: seletor de campos do Relatório de Metas (tela, PDF e XLSX), igual ao Controle
 // 21/12/2026: cada aba (Meta Mensal / Meta Anual) tem os seus campos
 const METAS_SECOES = [
-  {aba:'mensal', id:'metasCompMes', label:'Comparação com outro mês/ano'},
   {aba:'mensal', id:'metasKpisMes', label:'Indicadores do mês'},
   {aba:'mensal', id:'metasSecComp', label:'Comparativo por país'},
   {aba:'mensal', id:'metasSecMR', label:'Meta x realizado'},
   {aba:'mensal', id:'metasSecPreco', label:'Preço médio por país'},
-  {aba:'anual', id:'metasCompAno', label:'Comparação com outro ano'},
   {aba:'anual', id:'metasKpisAno', label:'Indicadores do ano'},
   {aba:'anual', id:'metasSecGrafRS', label:'Evolução meta x realizado'},
   {aba:'anual', id:'metasSecAnualRS', label:'Anual · financeiro (R$)'},
@@ -331,10 +339,11 @@ const METAS_SECOES = [
 const METAS_SECOES_STORAGE_KEY = 'adexport_metas_secoes_v1';
 let _metasSecoesState = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_SECOES_STORAGE_KEY))||{}; }catch(e){ return {}; } })();
 function _salvarMetasSecoesStorage(){ try{ localStorage.setItem(METAS_SECOES_STORAGE_KEY, JSON.stringify(_metasSecoesState)); }catch(e){} }
-// 22/12/2026: "Comparação" não é um card: desligada, some dos indicadores, dos gráficos e dos
+// 22/12/2026: com "Não comparar", a comparação some dos indicadores, dos gráficos e dos
 // comparativos (que só existem por causa dela), na tela, no PDF e no XLSX
 const METAS_SECOES_DE_COMP = ['metasSecComp','metasSecMesAMes'];
-function _metasSemComp(){ return _metasSecoesState[METAS_ABA==='anual'?'metasCompAno':'metasCompMes']===false; }
+function _metasCompKey(){ return METAS_ABA==='anual' ? 'metasCompAno' : 'metasCompMes'; }   // cada aba guarda a sua escolha
+function _metasSemComp(){ return _metasSecoesState[_metasCompKey()]===false; }
 function _metasSecaoVisivel(id){ return _metasSecoesState[id]!==false && !(METAS_SECOES_DE_COMP.includes(id) && _metasSemComp()) && METAS_SECOES.some(s=>s.id===id && s.aba===METAS_ABA); }
 function _metasSecoesVisiveis(){ return Object.assign({}, ...METAS_SECOES.map(s=>({[s.id]: _metasSecaoVisivel(s.id)}))); }
 function _initMetasSecoes(){
@@ -353,8 +362,7 @@ function _initMetasSecoes(){
         _metasSecoesState[sec.id]=!_metasSecoesState[sec.id];
         btn.classList.toggle('visible',_metasSecoesState[sec.id]);
         _salvarMetasSecoesStorage();
-        if(sec.id==='metasCompMes' || sec.id==='metasCompAno') renderMetasResultado();
-        else _aplicarMetasSecoesVisibilidade(true);
+        _aplicarMetasSecoesVisibilidade(true);
       };
       wrap.appendChild(btn);
     });

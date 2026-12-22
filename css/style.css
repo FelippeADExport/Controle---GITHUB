@@ -489,7 +489,7 @@ select.ctrl-filter-input{padding-right:24px;background-position:right 8px center
 .metas-subchart-grid{display:grid;grid-template-columns:1fr;gap:14px}
 /* 21/12/2026: Meta Anual = classe metas-anual em #subRelMetas */
 #subRelMetas.metas-anual .metas-so-mes,#subRelMetas:not(.metas-anual) .metas-so-ano{display:none}
-/* 22/12/2026: comparação oculta (seletores de comparação e "Mostrar ano" dos gráficos) */
+/* 22/12/2026: "Não comparar" (some o "Mostrar ano" dos gráficos) */
 #subRelMetas.metas-sem-comp .metas-so-comp{display:none!important}
 /* Meta Mensal comparada com outro mês do mesmo ano: o acumulado seria comparado com ele mesmo */
 #subRelMetas.metas-mesmo-ano .metas-col-acum{display:none}

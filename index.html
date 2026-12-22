@@ -498,8 +498,9 @@ if ('serviceWorker' in navigator) {
               </select>
             </div>
             <!-- Meta Mensal: pode comparar com outro mês (ex.: dezembro/2026 x julho/2025) -->
-            <div class="rel-filter-group metas-so-mes metas-so-comp"><label for="metasMesComp">Mês comparado</label>
+            <div class="rel-filter-group metas-so-mes"><label for="metasMesComp">Mês comparado</label>
               <select id="metasMesComp" style="min-width:120px;" onchange="_metasAtualizarPendente()">
+                <option value="-1">Não comparar</option>
                 <option value="0">Mesmo mês</option>
                 <option value="1">Janeiro</option>
                 <option value="2">Fevereiro</option>
@@ -515,7 +516,7 @@ if ('serviceWorker' in navigator) {
                 <option value="12">Dezembro</option>
               </select>
             </div>
-            <div class="rel-filter-group metas-so-comp"><label for="metasAnoComp">Ano comparado</label>
+            <div class="rel-filter-group" id="metasGrupoAnoComp"><label for="metasAnoComp">Ano comparado</label>
               <select id="metasAnoComp" style="min-width:110px;" onchange="_metasAtualizarPendente()"></select>
             </div>
             <button class="btn btn-primary" id="btnAplicarMetas" onclick="aplicarMetasPeriodo()">Aplicar</button>
