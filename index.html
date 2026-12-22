@@ -497,7 +497,25 @@ if ('serviceWorker' in navigator) {
                 <option value="10">Outubro</option><option value="11">Novembro</option><option value="12" selected>Dezembro</option>
               </select>
             </div>
-            <div class="rel-filter-group"><label for="metasAnoComp">Comparar com</label>
+            <!-- Meta Mensal: pode comparar com outro mês (ex.: dezembro/2026 x julho/2025) -->
+            <div class="rel-filter-group metas-so-mes metas-so-comp"><label for="metasMesComp">Mês comparado</label>
+              <select id="metasMesComp" style="min-width:120px;" onchange="_metasAtualizarPendente()">
+                <option value="0">Mesmo mês</option>
+                <option value="1">Janeiro</option>
+                <option value="2">Fevereiro</option>
+                <option value="3">Março</option>
+                <option value="4">Abril</option>
+                <option value="5">Maio</option>
+                <option value="6">Junho</option>
+                <option value="7">Julho</option>
+                <option value="8">Agosto</option>
+                <option value="9">Setembro</option>
+                <option value="10">Outubro</option>
+                <option value="11">Novembro</option>
+                <option value="12">Dezembro</option>
+              </select>
+            </div>
+            <div class="rel-filter-group metas-so-comp"><label for="metasAnoComp">Ano comparado</label>
               <select id="metasAnoComp" style="min-width:110px;" onchange="_metasAtualizarPendente()"></select>
             </div>
             <button class="btn btn-primary" id="btnAplicarMetas" onclick="aplicarMetasPeriodo()">Aplicar</button>
@@ -556,14 +574,14 @@ if ('serviceWorker' in navigator) {
                   <th rowspan="2">País</th>
                   <th colspan="3" style="text-align:center;">Mês (m²)</th>
                   <th colspan="3" style="text-align:center;">Mês (R$)</th>
-                  <th colspan="3" style="text-align:center;">Acumulado (m²)</th>
-                  <th colspan="3" style="text-align:center;">Acumulado (R$)</th>
+                  <th colspan="3" class="metas-col-acum" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (m²)</th>
+                  <th colspan="3" class="metas-col-acum" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (R$)</th>
                 </tr>
                 <tr>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasColMesCompLabel">—</th><th class="num metasColMesLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasColMesCompLabel">—</th><th class="num metasColMesLabel">—</th><th class="num">Var.</th>
+                  <th class="num metas-col-acum metasAnoCompLabel">—</th><th class="num metas-col-acum metasAnoLabel">—</th><th class="num metas-col-acum">Var.</th>
+                  <th class="num metas-col-acum metasAnoCompLabel">—</th><th class="num metas-col-acum metasAnoLabel">—</th><th class="num metas-col-acum">Var.</th>
                 </tr>
               </thead>
               <tbody id="metasCompPaisBody"></tbody>
@@ -596,7 +614,7 @@ if ('serviceWorker' in navigator) {
               <select class="metas-modo-sel" data-chart-modo="metasChartWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
               </select>
-              <label class="metas-comp-toggle"><input type="checkbox" data-chart="metasChartWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
+              <label class="metas-comp-toggle metas-so-comp"><input type="checkbox" data-chart="metasChartWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
             </span>
           </div>
           <div class="rel-card-body">
@@ -620,7 +638,7 @@ if ('serviceWorker' in navigator) {
               <select class="metas-modo-sel" data-chart-modo="metasChartPrecoWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
               </select>
-              <label class="metas-comp-toggle"><input type="checkbox" data-chart="metasChartPrecoWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
+              <label class="metas-comp-toggle metas-so-comp"><input type="checkbox" data-chart="metasChartPrecoWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
             </span>
           </div>
           <div class="rel-card-body">
@@ -641,7 +659,7 @@ if ('serviceWorker' in navigator) {
               <select class="metas-modo-sel" data-chart-modo="metasChartQtdWrap" onchange="toggleModoChart(this)" title="Todos os países no mesmo gráfico ou um gráfico por país" aria-label="Modo do gráfico">
                 <option value="agrupado">Todos em um gráfico</option><option value="separado">Um gráfico por país</option>
               </select>
-              <label class="metas-comp-toggle"><input type="checkbox" data-chart="metasChartQtdWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
+              <label class="metas-comp-toggle metas-so-comp"><input type="checkbox" data-chart="metasChartQtdWrap" onchange="toggleCompChart(this)"> Mostrar <span class="metasAnoCompLabel">—</span></label>
             </span>
           </div>
           <div class="rel-card-body">
@@ -666,8 +684,8 @@ if ('serviceWorker' in navigator) {
                   <th colspan="3" style="text-align:center;">Financeiro (R$)</th>
                 </tr>
                 <tr>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
-                  <th class="num metasAnoLabel">—</th><th class="num metasAnoCompLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasAnoCompLabel">—</th><th class="num metasAnoLabel">—</th><th class="num">Var.</th>
+                  <th class="num metasAnoCompLabel">—</th><th class="num metasAnoLabel">—</th><th class="num">Var.</th>
                 </tr>
               </thead>
               <tbody id="metasMesAMesBody"></tbody>
