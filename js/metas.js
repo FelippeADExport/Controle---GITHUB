@@ -44,6 +44,22 @@ function _metasPeriodoBadge(ano, comp){
     + (_metasSemComp() ? '' : ' · comparado com o mesmo período de '+comp);
 }
 
+// 23/12/2026: moeda exibida na tela, no PDF e no XLSX: 'ambos', 'rs' ou 'us' (salvo no navegador, vale para as duas abas)
+const METAS_MOEDA_KEY = 'adexport_metas_moeda_v1';
+let METAS_MOEDA = (function(){ let v; try{ v = localStorage.getItem(METAS_MOEDA_KEY); }catch(e){} return v==='rs'||v==='us' ? v : 'ambos'; })();
+function _moedaRS(){ return METAS_MOEDA!=='us'; }
+function _moedaUS(){ return METAS_MOEDA!=='rs'; }
+function _metasMoedaTxt(){ return METAS_MOEDA==='ambos' ? 'R$ e US$' : (_moedaRS() ? 'R$' : 'US$'); }
+function onMetasMoeda(el){
+  METAS_MOEDA = el.value;
+  try{ localStorage.setItem(METAS_MOEDA_KEY, METAS_MOEDA); }catch(e){}
+  if(METAS_CARREGADO) renderMetasResultado();
+}
+// Células das tabelas financeiras: uma linha por moeda exibida
+function _duoMoeda(rs, us){ return (_moedaRS()?`<div>${rs}</div>`:'') + (_moedaUS()?`<div>${us}</div>`:''); }
+function _celMoeda(rs, us){ return _duoMoeda(rs?'R$ '+fmtMilharBR(rs):'—', us?'US$ '+fmtMilharBR(us):'—'); }
+function _badgeMoeda(rs, rsComp, us, usComp){ return _duoMoeda(_badgeVar(rs, rsComp), _badgeVar(us, usComp)); }
+
 // Quais gráficos exibem o ano de comparação (salvo no navegador)
 const METAS_COMP_CHARTS_KEY = 'adexport_metas_comp_charts_v1';
 let METAS_COMP_CHARTS = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_COMP_CHARTS_KEY))||{}; }catch(e){ return {}; } })();
@@ -307,6 +323,11 @@ function _metasAtualizarLabels(){
   const tela = document.getElementById('subRelMetas');
   tela.classList.toggle('metas-sem-comp', semComp);
   tela.classList.toggle('metas-mesmo-ano', _metasMesmoAno());
+  tela.classList.toggle('metas-moeda-unica', METAS_MOEDA!=='ambos');
+  tela.classList.toggle('metas-so-rs', !_moedaUS());
+  tela.classList.toggle('metas-so-us', !_moedaRS());
+  document.getElementById('metasMoeda').value = METAS_MOEDA;
+  set('.metasMoedaLabel', _metasMoedaTxt());
   set('.metasAnoLabel', String(ano));
   set('.metasAnoCompLabel', String(comp));
   const badge=document.getElementById('metasPeriodoBadge');
@@ -329,7 +350,7 @@ const METAS_SECOES = [
   {aba:'mensal', id:'metasSecPreco', label:'Preço médio por país'},
   {aba:'anual', id:'metasKpisAno', label:'Indicadores do ano'},
   {aba:'anual', id:'metasSecGrafRS', label:'Evolução meta x realizado'},
-  {aba:'anual', id:'metasSecAnualRS', label:'Anual · financeiro (R$)'},
+  {aba:'anual', id:'metasSecAnualRS', label:'Anual · financeiro'},
   {aba:'anual', id:'metasSecGrafPreco', label:'Evolução preço médio'},
   {aba:'anual', id:'metasSecAnualPreco', label:'Anual · preço médio'},
   {aba:'anual', id:'metasSecGrafQtd', label:'Evolução quantidade (m²)'},
@@ -416,12 +437,17 @@ function _metasDadosPais(pais){
     acumQtd += _realizadoQtdEfetivo(pais, m);
     acumQtdComp += _realizadoQtdEfetivoComp(pais, m);
   }
+  const acumMeses = []; for(let m=1;m<=mesFim;m++) acumMeses.push(m);
+  const acumUS = _somaCalc(METAS_REALIZADO_CALC, pais, acumMeses).valorUS, acumUSComp = _somaCalc(METAS_REALIZADO_CALC_COMP, pais, acumMeses).valorUS;
+  const metaUS = soma(m=>_rsParaUS(metaDe(m,'valor'), m));
+  // null = sem NF no ano, não há cotação para converter
+  const deficitUS = _cotacaoMetas(mesFim) ? soma(m=>_rsParaUS(_realizadoEfetivo(pais,m)-metaDe(m,'valor'), m)) : null;
   const metaRS = soma(m=>metaDe(m,'valor')), metaQtd = soma(m=>metaDe(m,'qtd'));
   return {
     pais, metaRS, metaQtd, realRS, realQtd, realUS:d.valorUS, realRSComp, realQtdComp, realUSComp,
     deficitRS: realRS-metaRS, deficitQtd: realQtd-metaQtd,
-    // null = sem NF no ano, não há cotação para converter
-    deficitUS: _cotacaoMetas(mesFim) ? soma(m=>_rsParaUS(_realizadoEfetivo(pais,m)-metaDe(m,'valor'), m)) : null,
+    metaUS, deficitUS, atingUS: metaUS ? (metaUS+deficitUS)/metaUS*100 : null,
+    acumUS, acumUSComp, varAcumUS: _varPct(acumUS, acumUSComp),
     atingRS: metaRS ? realRS/metaRS*100 : null, atingQtd: metaQtd ? realQtd/metaQtd*100 : null,
     varRS: _varPct(realRS, realRSComp), varQtd: _varPct(realQtd, realQtdComp), varUS: _varPct(d.valorUS, realUSComp),
     acumRS, acumRSComp, acumQtd, acumQtdComp,
@@ -568,30 +594,38 @@ function renderMetasResultado(){
   const corDif = dif => dif>=0 ? 'var(--success)' : 'var(--danger)';
   const g = _metasDadosPais('GLOBAL');
   const corAting = p => p===null ? 'var(--text3)' : (p>=100 ? 'var(--success)' : 'var(--warn)');
-  document.getElementById(METAS_ABA==='anual' ? 'metasKpisAno' : 'metasKpisMes').innerHTML = `
+  const periodo = _metasLabelMesAno(mes,ano);
+  const subMeta = (txtMeta, ating) => `<div class="kpi-sub">Meta ${txtMeta||'—'} · <strong style="color:${corAting(ating)};">${fmtPctOuTraco(ating)}</strong>${txtMeta?' atingido':''}</div>`;
+  const cardRS = `
     <div class="kpi-card" style="--kpi-color:var(--accent2)">
-      <div class="kpi-label">Realizado R$ · ${_metasLabelMesAno(mes,ano)}</div>
+      <div class="kpi-label">Realizado R$ · ${periodo}</div>
       <div class="kpi-value" style="font-size:22px;">${fmtRS(g.realRS)}</div>
-      <div class="kpi-sub">Meta ${g.metaRS?fmtRS(g.metaRS):'—'} · <strong style="color:${corAting(g.atingRS)};">${fmtPctOuTraco(g.atingRS)}</strong>${g.metaRS?' atingido':''}</div>
+      ${subMeta(g.metaRS?fmtRS(g.metaRS):'', g.atingRS)}
       ${selos(g.realRS, g.metaRS, g.realRSComp)}
+    </div>`;
+  // Só US$: o card mostra também a meta convertida (nas outras opções ela já está no card de R$)
+  const soUS = !_moedaRS();
+  const cardUS = `
+    <div class="kpi-card" style="--kpi-color:var(--success)">
+      <div class="kpi-label">Realizado US$ · ${periodo}</div>
+      <div class="kpi-value" style="font-size:22px;">US$ ${fmt(g.realUS)}</div>
+      ${soUS ? subMeta(g.metaUS?'US$ '+fmt(g.metaUS):'', g.atingUS) : `<div class="kpi-sub">valor faturado no ${mes===0?(_metasAnoInteiro()?'ano':'período'):'mês'}</div>`}
+      <div class="metas-badges">${soUS?_badgeMeta(g.metaUS+g.deficitUS, g.metaUS):''}${_metasSemComp()?'':_badgeVar(g.realUS, g.realUSComp, rotComp)}</div>
+    </div>`;
+  const valDefUS = g.deficitUS===null ? 'US$ —' : 'US$ '+fmt(g.deficitUS);
+  const dicaUS = 'title="Meta em R$ convertida pela cotação média das NFs de cada mês"';
+  document.getElementById(METAS_ABA==='anual' ? 'metasKpisAno' : 'metasKpisMes').innerHTML = (_moedaRS()?cardRS:'') + (_moedaUS()?cardUS:'') + `
+    <div class="kpi-card" style="--kpi-color:${corDif(g.deficitRS)}">
+      <div class="kpi-label">Déficit/Superávit ${_metasMoedaTxt()}</div>
+      <div class="kpi-value" style="font-size:20px;color:${corDif(g.deficitRS)};"${soUS?' '+dicaUS:''}>${soUS?valDefUS:fmtRS(g.deficitRS)}</div>
+      ${METAS_MOEDA==='ambos'?`<div class="kpi-value" style="font-size:16px;margin-top:4px;color:${corDif(g.deficitRS)};" ${dicaUS}>${valDefUS}</div>`:''}
+      ${soUS ? `<div class="metas-badges">${_badgeMeta(g.metaUS+g.deficitUS, g.metaUS)}</div>` : selos(g.realRS, g.metaRS, null)}
     </div>
     <div class="kpi-card" style="--kpi-color:var(--accent)">
-      <div class="kpi-label">Realizado m² · ${_metasLabelMesAno(mes,ano)}</div>
+      <div class="kpi-label">Realizado m² · ${periodo}</div>
       <div class="kpi-value" style="font-size:22px;">${fmt(g.realQtd)} m²</div>
-      <div class="kpi-sub">Meta ${g.metaQtd?fmt(g.metaQtd)+' m²':'—'} · <strong style="color:${corAting(g.atingQtd)};">${fmtPctOuTraco(g.atingQtd)}</strong>${g.metaQtd?' atingido':''}</div>
+      ${subMeta(g.metaQtd?fmt(g.metaQtd)+' m²':'', g.atingQtd)}
       ${selos(g.realQtd, g.metaQtd, g.realQtdComp)}
-    </div>
-    <div class="kpi-card" style="--kpi-color:var(--success)">
-      <div class="kpi-label">Realizado US$</div>
-      <div class="kpi-value" style="font-size:22px;">US$ ${fmt(g.realUS)}</div>
-      <div class="kpi-sub">valor faturado no ${mes===0?(_metasAnoInteiro()?'ano':'período'):'mês'}</div>
-      ${selos(g.realUS, null, g.realUSComp)}
-    </div>
-    <div class="kpi-card" style="--kpi-color:${corDif(g.deficitRS)}">
-      <div class="kpi-label">Déficit/Superávit R$ e US$</div>
-      <div class="kpi-value" style="font-size:20px;color:${corDif(g.deficitRS)};">${fmtRS(g.deficitRS)}</div>
-      <div class="kpi-value" style="font-size:16px;margin-top:4px;color:${corDif(g.deficitRS)};" title="Meta em R$ convertida pela cotação média das NFs de cada mês">${g.deficitUS===null?'US$ —':'US$ '+fmt(g.deficitUS)}</div>
-      ${selos(g.realRS, g.metaRS, null)}
     </div>
     <div class="kpi-card" style="--kpi-color:${corDif(g.deficitQtd)}">
       <div class="kpi-label">Déficit/Superávit m²</div>
@@ -617,33 +651,35 @@ function renderMetasResultado(){
       <td style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.realQtdComp)}</td>
       <td style="text-align:right;font-size:12px;${bold}">${celVal(r.realQtd)}</td>
       <td style="text-align:right;">${_badgeVar(r.realQtd, r.realQtdComp)}</td>
-      <td style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.realRSComp)}</td>
-      <td style="text-align:right;font-size:12px;${bold}">${celVal(r.realRS)}</td>
-      <td style="text-align:right;">${_badgeVar(r.realRS, r.realRSComp)}</td>
-      <td class="metas-col-acum" style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumQtdComp)}</td>
+      <td class="metas-duo" style="text-align:right;font-size:12px;color:var(--text3);">${_celMoeda(r.realRSComp, r.realUSComp)}</td>
+      <td class="metas-duo" style="text-align:right;font-size:12px;${bold}">${_celMoeda(r.realRS, r.realUS)}</td>
+      <td class="metas-duo" style="text-align:right;">${_badgeMoeda(r.realRS, r.realRSComp, r.realUS, r.realUSComp)}</td>
+      <td class="metas-col-acum metas-sep" style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumQtdComp)}</td>
       <td class="metas-col-acum" style="text-align:right;font-size:12px;${bold}">${celVal(r.acumQtd)}</td>
       <td class="metas-col-acum" style="text-align:right;">${_badgeVar(r.acumQtd, r.acumQtdComp)}</td>
-      <td class="metas-col-acum" style="text-align:right;font-size:12px;color:var(--text3);">${celVal(r.acumRSComp)}</td>
-      <td class="metas-col-acum" style="text-align:right;font-size:12px;${bold}">${celVal(r.acumRS)}</td>
-      <td class="metas-col-acum" style="text-align:right;">${_badgeVar(r.acumRS, r.acumRSComp)}</td>
+      <td class="metas-duo metas-col-acum" style="text-align:right;font-size:12px;color:var(--text3);">${_celMoeda(r.acumRSComp, r.acumUSComp)}</td>
+      <td class="metas-duo metas-col-acum" style="text-align:right;font-size:12px;${bold}">${_celMoeda(r.acumRS, r.acumUS)}</td>
+      <td class="metas-duo metas-col-acum" style="text-align:right;">${_badgeMoeda(r.acumRS, r.acumRSComp, r.acumUS, r.acumUSComp)}</td>
     </tr>`;
   }).join('');
 
   // Barras meta x realizado por país (mês selecionado)
   const coresBarras = _metasCoresPaises();
-  function barraLinha(label, meta, real, cor){
+  const soUSBarra = !_moedaRS();
+  function barraLinha(label, d, cor){
+    const meta = soUSBarra ? d.metaUS : d.metaRS, real = soUSBarra ? d.realUS : d.realRS;
     const maxV = Math.max(meta, real, 1);
     const pctMeta = meta/maxV*100, pctReal = real/maxV*100;
-    const ating = meta ? (real/meta*100) : 0;
+    const ating = (soUSBarra ? d.atingUS : d.atingRS)||0;
+    const txt = [_moedaRS()?fmtRS(d.realRS)+' / '+fmtRS(d.metaRS):'', _moedaUS()?'US$ '+fmt(d.realUS)+' / US$ '+fmt(d.metaUS):''].filter(Boolean).join(' · ');
     return `<div class="bar-row">
-      <div class="bar-label"><span>${label} <span style="color:${ating>=100?'var(--success)':'var(--warn)'};font-size:11px;">(${fmt(ating)}%)</span></span><span>${fmtRS(real)} / ${fmtRS(meta)}</span></div>
+      <div class="bar-label"><span>${label} <span style="color:${ating>=100?'var(--success)':'var(--warn)'};font-size:11px;">(${fmt(ating)}%)</span></span><span>${txt}</span></div>
       <div class="bar-track" style="position:relative;"><div class="bar-fill" style="width:${pctMeta}%;background:var(--text3);opacity:.35;position:absolute;"></div><div class="bar-fill" style="width:${pctReal}%;background:${cor};position:absolute;"></div></div>
     </div>`;
   }
-  let html = barraLinha('GLOBAL', g.metaRS, g.realRS, 'var(--accent2)');
+  let html = barraLinha('GLOBAL', g, 'var(--accent2)');
   METAS_PAISES.forEach((pais,idx)=>{
-    const dp = _metasDadosPais(pais);
-    html += barraLinha(pais, dp.metaRS, dp.realRS, coresBarras[idx%coresBarras.length]);
+    html += barraLinha(pais, _metasDadosPais(pais), coresBarras[idx%coresBarras.length]);
   });
   document.getElementById('metasBarras').innerHTML = html;
 
@@ -651,26 +687,31 @@ function renderMetasResultado(){
   renderMetasPrecoMedio();
 }
 
-// Tabela anual Financeiro (R$) — Meta x Realizado, Global + por país
+// Tabela anual Financeiro — Meta x Realizado, Global + por país
 function renderMetasTabelaAno(){
+  // Só US$: meta convertida e realizado em US$
+  const celUS = (meta, real, estilo) => `<td style="text-align:left;font-size:11px;white-space:nowrap;${estilo}"><div style="color:var(--text3);">${meta?'US$ '+fmt(meta):'—'}</div><div style="color:${!meta?'var(--text3)':(real>=meta?'var(--success)':'var(--warn)')};font-weight:700;">${real?'US$ '+fmt(real):'—'}</div></td>`;
   const fmt = n => isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   const linhas = [{nome:'GLOBAL', key:'GLOBAL'}].concat(METAS_PAISES.map(p=>({nome:esc(p), key:p})));
   let thead = '<thead><tr><th>País</th>' + _metasMesesPeriodo().map(n=>`<th style="text-align:left;min-width:96px;">${MESES_ABREV[n]}</th>`).join('') + '<th style="text-align:left;min-width:96px;">Total</th></tr></thead>';
   let tbody = '<tbody>';
   linhas.forEach(l=>{
-    let totMeta=0, totReal=0, totRealUS=0;
+    let totMeta=0, totReal=0, totRealUS=0, totMetaUS=0;
     const cellsMeta = [];
     for(const m of _metasMesesPeriodo()){
       const meta = (METAS_DATA[l.key] && METAS_DATA[l.key][m]) ? METAS_DATA[l.key][m].valor : 0;
       const real = _realizadoEfetivo(l.key, m);
       const realUS = _calcDado(METAS_REALIZADO_CALC, l.key, m).valorUS;
-      totMeta+=meta; totReal+=real; totRealUS+=realUS;
+      const metaUS = _rsParaUS(meta, m);
+      totMeta+=meta; totReal+=real; totRealUS+=realUS; totMetaUS+=metaUS;
+      if(!_moedaRS()){ cellsMeta.push(celUS(metaUS, realUS, '')); continue; }
       const ating = meta ? (real/meta*100) : null;
       const cor = ating===null ? 'var(--text3)' : (ating>=100?'var(--success)':'var(--warn)');
-      cellsMeta.push(`<td style="text-align:left;font-size:11px;white-space:nowrap;"><div style="color:var(--text3);">${meta?'R$ '+fmt(meta):'—'}</div><div style="color:${cor};font-weight:700;">${real?'R$ '+fmt(real):'—'}</div><div style="color:var(--accent);font-weight:400;">${realUS?'US$ '+fmt(realUS):'—'}</div></td>`);
+      cellsMeta.push(`<td style="text-align:left;font-size:11px;white-space:nowrap;"><div style="color:var(--text3);">${meta?'R$ '+fmt(meta):'—'}</div><div style="color:${cor};font-weight:700;">${real?'R$ '+fmt(real):'—'}</div>${_moedaUS()?`<div style="color:var(--accent);font-weight:400;">${realUS?'US$ '+fmt(realUS):'—'}</div>`:''}</td>`);
     }
+    if(!_moedaRS()){ tbody += `<tr><td style="font-weight:700;font-size:12px;">${l.nome}</td>${cellsMeta.join('')}${celUS(totMetaUS, totRealUS, 'font-weight:700;')}</tr>`; return; }
     const atingTot = totMeta ? (totReal/totMeta*100) : null;
-    tbody += `<tr><td style="font-weight:700;font-size:12px;">${l.nome}</td>${cellsMeta.join('')}<td style="text-align:left;font-size:11px;font-weight:700;white-space:nowrap;"><div style="color:var(--text3);">${totMeta?'R$ '+fmt(totMeta):'—'}</div><div style="color:${atingTot>=100?'var(--success)':'var(--warn)'};">${'R$ '+fmt(totReal)}</div><div style="color:var(--accent);font-weight:400;">${totRealUS?'US$ '+fmt(totRealUS):'—'}</div></td></tr>`;
+    tbody += `<tr><td style="font-weight:700;font-size:12px;">${l.nome}</td>${cellsMeta.join('')}<td style="text-align:left;font-size:11px;font-weight:700;white-space:nowrap;"><div style="color:var(--text3);">${totMeta?'R$ '+fmt(totMeta):'—'}</div><div style="color:${atingTot>=100?'var(--success)':'var(--warn)'};">${'R$ '+fmt(totReal)}</div>${_moedaUS()?`<div style="color:var(--accent);font-weight:400;">${totRealUS?'US$ '+fmt(totRealUS):'—'}</div>`:''}</td></tr>`;
   });
   tbody += '</tbody>';
   document.getElementById('metasTabelaAno').innerHTML = thead+tbody;
@@ -681,14 +722,14 @@ function renderMetasTabelaAno(){
 function _metasMesAMesDados(){
   return ['GLOBAL'].concat(METAS_PAISES).map(pais=>{
     const meses = [];
-    const tot = {qtd:0, qtdComp:0, rs:0, rsComp:0};
+    const tot = {qtd:0, qtdComp:0, rs:0, rsComp:0, us:0, usComp:0};
     for(const m of _metasMesesPeriodo()){
-      const x = {mes:m, qtd:_realizadoQtdEfetivo(pais,m), qtdComp:_realizadoQtdEfetivoComp(pais,m), rs:_realizadoEfetivo(pais,m), rsComp:_realizadoEfetivoComp(pais,m)};
-      x.varQtd = _varPct(x.qtd, x.qtdComp); x.varRS = _varPct(x.rs, x.rsComp);
-      tot.qtd+=x.qtd; tot.qtdComp+=x.qtdComp; tot.rs+=x.rs; tot.rsComp+=x.rsComp;
+      const x = {mes:m, qtd:_realizadoQtdEfetivo(pais,m), qtdComp:_realizadoQtdEfetivoComp(pais,m), rs:_realizadoEfetivo(pais,m), rsComp:_realizadoEfetivoComp(pais,m), us:_calcDado(METAS_REALIZADO_CALC,pais,m).valorUS, usComp:_calcDado(METAS_REALIZADO_CALC_COMP,pais,m).valorUS};
+      x.varQtd = _varPct(x.qtd, x.qtdComp); x.varRS = _varPct(x.rs, x.rsComp); x.varUS = _varPct(x.us, x.usComp);
+      tot.qtd+=x.qtd; tot.qtdComp+=x.qtdComp; tot.rs+=x.rs; tot.rsComp+=x.rsComp; tot.us+=x.us; tot.usComp+=x.usComp;
       meses.push(x);
     }
-    tot.varQtd = _varPct(tot.qtd, tot.qtdComp); tot.varRS = _varPct(tot.rs, tot.rsComp);
+    tot.varQtd = _varPct(tot.qtd, tot.qtdComp); tot.varRS = _varPct(tot.rs, tot.rsComp); tot.varUS = _varPct(tot.us, tot.usComp);
     return {pais, meses, total:tot};
   });
 }
@@ -703,9 +744,9 @@ function renderMetasMesAMes(){
       <td style="text-align:right;font-size:12px;color:var(--text3);">${cel(x.qtdComp)}</td>
       <td style="text-align:right;font-size:12px;${b}">${cel(x.qtd)}</td>
       <td style="text-align:right;">${_badgeVar(x.qtd, x.qtdComp)}</td>
-      <td style="text-align:right;font-size:12px;color:var(--text3);">${cel(x.rsComp)}</td>
-      <td style="text-align:right;font-size:12px;${b}">${cel(x.rs)}</td>
-      <td style="text-align:right;">${_badgeVar(x.rs, x.rsComp)}</td>
+      <td class="metas-duo" style="text-align:right;font-size:12px;color:var(--text3);">${_celMoeda(x.rsComp, x.usComp)}</td>
+      <td class="metas-duo" style="text-align:right;font-size:12px;${b}">${_celMoeda(x.rs, x.us)}</td>
+      <td class="metas-duo" style="text-align:right;">${_badgeMoeda(x.rs, x.rsComp, x.us, x.usComp)}</td>
     </tr>`;
   };
   body.innerHTML = _metasMesAMesDados().map(p=>
@@ -728,8 +769,8 @@ function renderMetasPrecoMedio(){
     return `<tr${estiloTr}>
       <td style="${estiloLbl}">${label}</td>
       <td style="text-align:right;font-size:12px;">${sqmt?fmt(sqmt):'—'}</td>
-      <td style="text-align:right;font-size:12px;color:${ehPonta?'var(--warn)':'var(--accent)'};font-weight:700;">${p.us?'US$ '+fmt(p.us):'—'}</td>
-      <td style="text-align:right;font-size:12px;color:${ehPonta?'var(--warn)':'var(--accent2)'};font-weight:700;">${p.rs?'R$ '+fmt(p.rs):'—'}</td>
+      <td class="metas-col-us" style="text-align:right;font-size:12px;color:${ehPonta?'var(--warn)':'var(--accent)'};font-weight:700;">${p.us?'US$ '+fmt(p.us):'—'}</td>
+      <td class="metas-col-rs" style="text-align:right;font-size:12px;color:${ehPonta?'var(--warn)':'var(--accent2)'};font-weight:700;">${p.rs?'R$ '+fmt(p.rs):'—'}</td>
     </tr>`;
   }
   function blocoPais(label, pais){
@@ -786,7 +827,7 @@ function toggleModoChart(el){
 // 21/12/2026: moeda de cada gráfico financeiro — 'rs' ou 'us' (salvo no navegador)
 const METAS_CHART_MOEDA_KEY = 'adexport_metas_chart_moeda_v1';
 let METAS_CHART_MOEDA = (function(){ try{ return JSON.parse(localStorage.getItem(METAS_CHART_MOEDA_KEY))||{}; }catch(e){ return {}; } })();
-function _chartMoeda(id){ return METAS_CHART_MOEDA[id]==='us' ? 'us' : 'rs'; }
+function _chartMoeda(id){ if(METAS_MOEDA!=='ambos') return METAS_MOEDA; return METAS_CHART_MOEDA[id]==='us' ? 'us' : 'rs'; }
 function _chartMoedaTxt(id){ return _chartMoeda(id)==='us' ? 'US$' : 'R$'; }
 function toggleMoedaChart(el){
   const id = el.dataset.chartMoeda;
@@ -801,6 +842,7 @@ function toggleMoedaChart(el){
 function _renderChartMoeda(containerId, series, opts){
   const us = _chartMoeda(containerId)==='us';
   if(us) series.forEach(s=>{ const rs = s.values; s.values = s.values2; s.values2 = rs; });
+  if(METAS_MOEDA!=='ambos') series.forEach(s=>{ delete s.values2; });   // sem a outra moeda no tooltip
   _renderChartModo(containerId, series, Object.assign({prefix: us?'US$ ':'R$ ', prefix2: us?'R$ ':'US$ '}, opts));
 }
 // Desenha o gráfico no modo escolhido. No modo 'separado', as séries são agrupadas pelo campo
@@ -1090,13 +1132,13 @@ function renderMetasTabelaAnoPreco(){
       const d = extrair(m);
       const p = _preco(d);
       totValorRS += d.valorRS; totValorUS += d.valorUS; totSqmt += d.sqmt;
-      cells.push(`<td style="text-align:left;font-size:11px;white-space:nowrap;"><div style="color:${corRS};font-weight:700;">${p.rs?'R$ '+fmt(p.rs):'—'}</div><div style="color:${corUS};font-weight:400;">${p.us?'US$ '+fmt(p.us):'—'}</div></td>`);
+      cells.push(`<td style="text-align:left;font-size:11px;white-space:nowrap;"><div class="metas-col-rs" style="color:${corRS};font-weight:700;">${p.rs?'R$ '+fmt(p.rs):'—'}</div><div class="metas-col-us" style="color:${corUS};font-weight:400;">${p.us?'US$ '+fmt(p.us):'—'}</div></td>`);
     }
     const precoMedioAnoRS = totSqmt ? (totValorRS/totSqmt) : null;
     const precoMedioAnoUS = totSqmt ? (totValorUS/totSqmt) : null;
     const trAttr = ehPonta ? ' style="background:var(--warn-soft);"' : '';
     const lblStyle = ehPonta ? 'font-size:11px;color:var(--warn);padding-left:16px;' : 'font-weight:700;font-size:12px;';
-    return `<tr${trAttr}><td style="${lblStyle}">${nome}</td>${cells.join('')}<td style="text-align:left;font-size:11px;white-space:nowrap;"><div style="color:${corRS};font-weight:700;">${precoMedioAnoRS?'R$ '+fmt(precoMedioAnoRS):'—'}</div><div style="color:${corUS};font-weight:400;">${precoMedioAnoUS?'US$ '+fmt(precoMedioAnoUS):'—'}</div></td></tr>`;
+    return `<tr${trAttr}><td style="${lblStyle}">${nome}</td>${cells.join('')}<td style="text-align:left;font-size:11px;white-space:nowrap;"><div class="metas-col-rs" style="color:${corRS};font-weight:700;">${precoMedioAnoRS?'R$ '+fmt(precoMedioAnoRS):'—'}</div><div class="metas-col-us" style="color:${corUS};font-weight:400;">${precoMedioAnoUS?'US$ '+fmt(precoMedioAnoUS):'—'}</div></td></tr>`;
   }
   linhas.forEach(l=>{
     tbody += linhaAno(l.nome, m=>_dadoNormal(_calcDado(METAS_REALIZADO_CALC, l.key, m)), false);
@@ -1145,6 +1187,7 @@ function _montarExportMetas(incluirGraficos){
     anoInteiro: mes===0 && _metasAnoInteiro(),
     mesAMes: mes===0 ? _metasMesAMesDados() : [],
     mesLabel: _metasLabelMesAno(mes,ano), mesCompLabel: _metasLabelMesAno(_metasMesComp(),comp),
+    moeda: METAS_MOEDA,              // 'ambos', 'rs' ou 'us'
     semComp: _metasSemComp(),        // comparação oculta na tela
     mesmoAno: _metasMesmoAno(),      // outro mês do mesmo ano: sem as colunas de acumulado
     colMes: _metasColMes(mes,ano), colMesComp: _metasColMes(_metasMesComp(),comp),
@@ -1154,14 +1197,17 @@ function _montarExportMetas(incluirGraficos){
       realRS:g.realRS, metaRS:g.metaRS, atingRS:g.atingRS, realRSComp:g.realRSComp, varRS:g.varRS,
       realQtd:g.realQtd, metaQtd:g.metaQtd, atingQtd:g.atingQtd, realQtdComp:g.realQtdComp, varQtd:g.varQtd,
       realUS:g.realUS, realUSComp:g.realUSComp, varUS:g.varUS,
+      metaUS:g.metaUS, atingUS:g.atingUS,
       deficitRS:g.deficitRS, deficitUS:g.deficitUS, deficitQtd:g.deficitQtd,
     },
-    metaRealizado: linhas.map(r=>({pais:nome(r.pais), metaQtd:r.metaQtd, realQtd:r.realQtd, atingQtd:r.atingQtd, metaRS:r.metaRS, realRS:r.realRS, atingRS:r.atingRS, realUS:r.realUS})),
+    metaRealizado: linhas.map(r=>({pais:nome(r.pais), metaQtd:r.metaQtd, realQtd:r.realQtd, atingQtd:r.atingQtd, metaRS:r.metaRS, realRS:r.realRS, atingRS:r.atingRS, metaUS:r.metaUS, realUS:r.realUS, atingUS:r.atingUS})),
     comparativo: linhas.map(r=>({pais:nome(r.pais),
       realQtd:r.realQtd, realQtdComp:r.realQtdComp, varQtd:r.varQtd,
       realRS:r.realRS, realRSComp:r.realRSComp, varRS:r.varRS,
       acumQtd:r.acumQtd, acumQtdComp:r.acumQtdComp, varAcumQtd:r.varAcumQtd,
-      acumRS:r.acumRS, acumRSComp:r.acumRSComp, varAcumRS:r.varAcumRS})),
+      acumRS:r.acumRS, acumRSComp:r.acumRSComp, varAcumRS:r.varAcumRS,
+      realUS:r.realUS, realUSComp:r.realUSComp, varUS:r.varUS,
+      acumUS:r.acumUS, acumUSComp:r.acumUSComp, varAcumUS:r.varAcumUS})),
     // Preço médio sem Pontas/Classe B; sub-linha 📌 Pontas/Classe B logo abaixo do país que teve
     precoMedio: linhas.reduce((arr,r)=>{
       arr.push({pais:nome(r.pais), qtd:r.qtdNormal, precoUS:r.precoUS, precoRS:r.precoRS});
@@ -1169,13 +1215,14 @@ function _montarExportMetas(incluirGraficos){
       return arr;
     },[]),
     anualRS: paises.map(p=>{
-      let tm=0,tr=0,tu=0;
+      let tm=0,tr=0,tu=0,tmu=0;
       const meses = [];
       for(const m of _metasMesesPeriodo()){
         const meta=(METAS_DATA[p]&&METAS_DATA[p][m])?METAS_DATA[p][m].valor:0, real=_realizadoEfetivo(p,m), us=_calcDado(METAS_REALIZADO_CALC,p,m).valorUS;
-        tm+=meta; tr+=real; tu+=us; meses.push({meta, real, us});
+        const metaUS=_rsParaUS(meta,m);
+        tm+=meta; tr+=real; tu+=us; tmu+=metaUS; meses.push({meta, real, us, metaUS});
       }
-      return {pais:nome(p), meses, total:{meta:tm, real:tr, us:tu}};
+      return {pais:nome(p), meses, total:{meta:tm, real:tr, us:tu, metaUS:tmu}};
     }),
     anualQtd: paises.map(p=>{
       let tm=0,tr=0;

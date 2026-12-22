@@ -519,6 +519,11 @@ if ('serviceWorker' in navigator) {
             <div class="rel-filter-group" id="metasGrupoAnoComp"><label for="metasAnoComp">Ano comparado</label>
               <select id="metasAnoComp" style="min-width:110px;" onchange="_metasAtualizarPendente()"></select>
             </div>
+            <div class="rel-filter-group"><label for="metasMoeda">Moeda</label>
+              <select id="metasMoeda" style="min-width:120px;" onchange="onMetasMoeda(this)">
+                <option value="ambos">R$ e US$</option><option value="rs">Só R$</option><option value="us">Só US$</option>
+              </select>
+            </div>
             <button class="btn btn-primary" id="btnAplicarMetas" onclick="aplicarMetasPeriodo()">Aplicar</button>
             <button class="btn btn-secondary metas-so-mes" onclick="abrirAddPaisMeta()">Adicionar país</button>
             <button class="btn btn-secondary metas-so-mes" onclick="verPaisesControle()" title="Ver os nomes de País Destino usados no Controle, para conferir se batem com os países das Metas">Países no Controle</button>
@@ -574,14 +579,14 @@ if ('serviceWorker' in navigator) {
                 <tr>
                   <th rowspan="2">País</th>
                   <th colspan="3" style="text-align:center;">Mês (m²)</th>
-                  <th colspan="3" style="text-align:center;">Mês (R$)</th>
-                  <th colspan="3" class="metas-col-acum" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (m²)</th>
-                  <th colspan="3" class="metas-col-acum" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (R$)</th>
+                  <th colspan="3" style="text-align:center;">Mês (<span class="metasMoedaLabel">R$</span>)</th>
+                  <th colspan="3" class="metas-col-acum metas-sep" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (m²)</th>
+                  <th colspan="3" class="metas-col-acum" style="text-align:center;">Acumulado <span class="metasAcumLabel"></span> (<span class="metasMoedaLabel">R$</span>)</th>
                 </tr>
                 <tr>
                   <th class="num metasColMesCompLabel">—</th><th class="num metasColMesLabel">—</th><th class="num">Var.</th>
                   <th class="num metasColMesCompLabel">—</th><th class="num metasColMesLabel">—</th><th class="num">Var.</th>
-                  <th class="num metas-col-acum metasAnoCompLabel">—</th><th class="num metas-col-acum metasAnoLabel">—</th><th class="num metas-col-acum">Var.</th>
+                  <th class="num metas-col-acum metas-sep metasAnoCompLabel">—</th><th class="num metas-col-acum metasAnoLabel">—</th><th class="num metas-col-acum">Var.</th>
                   <th class="num metas-col-acum metasAnoCompLabel">—</th><th class="num metas-col-acum metasAnoLabel">—</th><th class="num metas-col-acum">Var.</th>
                 </tr>
               </thead>
@@ -599,7 +604,7 @@ if ('serviceWorker' in navigator) {
           <div class="rel-card-header"><span class="rel-card-title">Preço médio por país · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel">
             <table class="pedidos-det-table" id="metasPrecoMedioTable" style="min-width:520px;">
-              <thead><tr><th>País</th><th class="num">Qtd faturada</th><th class="num">Preço médio US$</th><th class="num">Preço médio R$</th></tr></thead>
+              <thead><tr><th>País</th><th class="num">Qtd faturada</th><th class="num metas-col-us">Preço médio US$</th><th class="num metas-col-rs">Preço médio R$</th></tr></thead>
               <tbody id="metasPrecoMedioBody"></tbody>
             </table>
           </div>
@@ -625,7 +630,7 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualRS">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (R$) · <span class="metasMesAnoLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · financeiro (<span class="metasMoedaLabel">R$</span>) · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAno" style="min-width:1350px;"></table></div>
         </div>
 
@@ -649,7 +654,7 @@ if ('serviceWorker' in navigator) {
         </div>
 
         <div class="rel-card" id="metasSecAnualPreco">
-          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (R$/m²) · <span class="metasMesAnoLabel">—</span></span></div>
+          <div class="rel-card-header"><span class="rel-card-title">Acompanhamento anual · preço médio (<span class="metasMoedaLabel">R$</span> por m²) · <span class="metasMesAnoLabel">—</span></span></div>
           <div class="rel-card-body rolavel"><table class="pedidos-det-table" id="metasTabelaAnoPreco" style="min-width:1350px;"></table></div>
         </div>
 
@@ -682,7 +687,7 @@ if ('serviceWorker' in navigator) {
                 <tr>
                   <th rowspan="2">Mês</th>
                   <th colspan="3" style="text-align:center;">Quantidade (m²)</th>
-                  <th colspan="3" style="text-align:center;">Financeiro (R$)</th>
+                  <th colspan="3" style="text-align:center;">Financeiro (<span class="metasMoedaLabel">R$</span>)</th>
                 </tr>
                 <tr>
                   <th class="num metasAnoCompLabel">—</th><th class="num metasAnoLabel">—</th><th class="num">Var.</th>

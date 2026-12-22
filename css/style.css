@@ -491,8 +491,16 @@ select.ctrl-filter-input{padding-right:24px;background-position:right 8px center
 #subRelMetas.metas-anual .metas-so-mes,#subRelMetas:not(.metas-anual) .metas-so-ano{display:none}
 /* 22/12/2026: "Não comparar" (some o "Mostrar ano" dos gráficos) */
 #subRelMetas.metas-sem-comp .metas-so-comp{display:none!important}
+#subRelMetas.metas-so-rs .metas-col-us,#subRelMetas.metas-so-us .metas-col-rs{display:none}
 /* Meta Mensal comparada com outro mês do mesmo ano: o acumulado seria comparado com ele mesmo */
 #subRelMetas.metas-mesmo-ano .metas-col-acum{display:none}
+/* 23/12/2026: moeda única escolhida no menu: some o seletor de moeda de cada gráfico */
+#subRelMetas.metas-moeda-unica select[data-chart-moeda]{display:none}
+.metas-duo>div{line-height:22px;white-space:nowrap}
+.metas-duo .metas-var{line-height:16px}
+/* Comparativo por país: separação entre o mês e o acumulado */
+#metasSecComp .pedidos-det-table th,#metasSecComp .pedidos-det-table td{padding-left:6px;padding-right:6px}
+#metasSecComp .pedidos-det-table .metas-sep{border-left:3px solid var(--text3)}
 .metas-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .col-toggle-btn:disabled{opacity:.45;cursor:not-allowed}
 .metas-kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
